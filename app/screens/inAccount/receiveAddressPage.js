@@ -9,14 +9,16 @@ import TopBar from '../../functions/CustomElements/redesign/TopBar';
 import Note from '../../functions/CustomElements/redesign/Note';
 import BottomActions from '../../functions/CustomElements/redesign/BottomActions';
 import { FADE } from '../../functions/CustomElements/redesign/BottomFade';
-import displayCorrectDenomination from '../../functions/displayCorrectDenomination';
+import { formatFiat } from '../../functions/displayAmount';
 import { initializeAddressProcess } from '../../functions/receiveBitcoin/addressGeneration';
 import { shareMessage } from '../../functions/handleShare';
-import { ACCUMULATION_CHAINS } from '../../constants/accumulationAddresses';
+import {
+  ACCUMULATION_CHAINS,
+  formatMinimumUsd,
+} from '../../constants/accumulationAddresses';
 import { useAccumulationAddresses } from '../../hooks/useAccumulationAddresses';
 import useQrSize from '../../hooks/useQrSize';
 import { useGlobalContextProvider } from '../../../context-store/context';
-import { useNodeContext } from '../../../context-store/nodeContext';
 import { useFlashnet } from '../../../context-store/flashnetContext';
 import { useSparkWallet } from '../../../context-store/sparkContext';
 import { useActiveCustodyAccount } from '../../../context-store/activeAccount';
@@ -45,12 +47,11 @@ export default function ReceiveAddressPage(props) {
   const { t } = useTranslation();
   const { bottomPadding } = useGlobalInsets();
   const { masterInfoObject } = useGlobalContextProvider();
-  const { fiatStats } = useNodeContext();
   const { swapLimits, poolInfoRef } = useFlashnet();
   const { sparkInformation } = useSparkWallet();
   const { currentWalletMnemoinc } = useActiveCustodyAccount();
   const { contactsPrivateKey, publicKey: contactsPublicKey } = useKeysContext();
-  const { createAddress, addressesForOption } = useAccumulationAddresses();
+  const { createAddress } = useAccumulationAddresses();
 
   const { qrSize, contentWidth } = useQrSize();
   const chain = ACCUMULATION_CHAINS.find(c => c.id === config.sourceChain);
@@ -60,10 +61,12 @@ export default function ReceiveAddressPage(props) {
     isGeneratingInvoice: true,
     errorMessageText: { type: null, text: '' },
   });
+  // Flashnet's route floor for this sourceChain/sourceAsset; null hides the row.
+  const [minimum, setMinimum] = useState(null);
 
   // Same address rules as the old deposit QR view (depositQRView.js):
-  // stablecoin routes mint a fresh accumulation address and fall back to a
-  // saved one at the cap or on error (OQ-35); everything else goes through
+  // stablecoin routes fetch the standing deposit address (the hook falls back
+  // to the cached one on transient errors); everything else goes through
   // initializeAddressProcess.
   useEffect(() => {
     let cancelled = false;
@@ -82,19 +85,20 @@ export default function ReceiveAddressPage(props) {
         sourceAsset: config.sourceAsset,
         destinationAsset: config.destinationAsset,
       };
-      createAddress({ ...triple, forceNew: true })
+      createAddress(triple)
         .then(result => {
-          const fresh =
-            typeof result?.address === 'string'
-              ? result.address
-              : result?.address?.depositAddress;
-          if (!result?.error && fresh) return finish(fresh);
-          const saved = addressesForOption(triple)[0]?.depositAddress;
-          if (saved) return finish(saved);
+          const deposit = result?.address?.depositAddress;
+          if (!result?.error && deposit) {
+            if (!cancelled)
+              setMinimum(formatMinimumUsd(result.address.effectiveMinimum));
+            return finish(deposit);
+          }
           finish(
             '',
-            result?.error === 'limit_reached'
-              ? 'screens.accumulationAddresses.create.limitReached'
+            result?.error === 'route_unavailable'
+              ? 'screens.accumulationAddresses.errors.routeUnavailable'
+              : result?.error === 'paused'
+              ? 'screens.accumulationAddresses.errors.paused'
               : 'screens.accumulationAddresses.errors.createFailed',
           );
         })
@@ -135,17 +139,7 @@ export default function ReceiveAddressPage(props) {
     };
   }, []);
 
-  const usd = amount =>
-    displayCorrectDenomination({
-      amount: Number(amount).toFixed(2),
-      masterInfoObject: {
-        ...masterInfoObject,
-        userBalanceDenomination: 'fiat',
-      },
-      fiatStats,
-      forceCurrency: 'USD',
-      convertAmount: false,
-    });
+  const usd = amount => formatFiat(Number(amount), 'USD', { masterInfoObject });
 
   const info = (title, body) => () =>
     navigate.navigate('CustomHalfModal', {
@@ -192,14 +186,20 @@ export default function ReceiveAddressPage(props) {
       ]
     : isStable
     ? [
-        {
-          label: t('receive.minimum'),
-          value: usd(1),
-          onPress: info(
-            t('receive.minimum'),
-            t('wallet.halfModal.depositMinimumStablecoin', { amount: usd(1) }),
-          ),
-        },
+        ...(minimum
+          ? [
+              {
+                label: t('receive.minimum'),
+                value: minimum,
+                onPress: info(
+                  t('receive.minimum'),
+                  t('screens.accumulationAddresses.detail.minimum', {
+                    amount: minimum,
+                  }),
+                ),
+              },
+            ]
+          : []),
         {
           label: t('receive.fee'),
           value: t('receive.aboutOnePercent'),

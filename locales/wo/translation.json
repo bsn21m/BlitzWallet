@@ -1391,8 +1391,8 @@
         "splitDifferent": "Lim yu wuute",
         "splitEven": "Lim bu yem",
         "sending": "Mingi yónnee",
-        "to": "to",
-        "fiatAmount": "{{currency}} amount",
+        "to": "ci",
+        "fiatAmount": "Limu xaalis ci {{currency}}",
         "slideToSend": "Xëccal ngir yónnee",
         "verified": "Wóoral na",
         "viewAddress": "Xool adrees bi",
@@ -2180,7 +2180,11 @@
       "title": "Xibaari kalpe bi",
       "sparkAddress": "Adreesu Spark",
       "pubKey": "Caabi bu ubbeeku",
-      "copyA11y": "Kopi {{label}}"
+      "copyA11y": "Kopi {{label}}",
+      "walletMode": "Mode bu kalpe bi",
+      "walletModeTitle": "Bitcoin rekk",
+      "walletModeSub": "Wone rekk fonksiyon yi Bitcoin. Nëbb token yi ak Dolaar yi ci appli bi gépp.",
+      "bitcoinOnlyWarning": "Su nga yéglee mode bi Bitcoin rekk, dinga nëbb xaalis yu Dolaar walla token yi nga am. Sa xaalis dina nekk ci kaw, waaye du ngay ko gis ba nga tëj mode bi."
     },
     "sparkLrc20": {
       "balanceError": "Li nga am léegi ci sa kalpe mooy {{balance}}. Blitz dafay yokk njëg gu tollu ci {{fee}} ci fey BTKN yépp. Wóoral ne am nga tuuti Bitcoin ci sa kalpe ngir yónnee token.",
@@ -2411,7 +2415,7 @@
         "title": "Sos nañu lëkkaloo bi",
         "subtitle": "Kopi connection string bi te taqal ko ci {{connection}}.",
         "copyConnection": "Kopi connection string bi",
-        "connectionStringLabel": "Connection string"
+        "connectionStringLabel": "Kod bu lëkkaloo"
       },
       "accountPage": {
         "title": "Toppatoo lëkkaloo bi",
@@ -2421,7 +2425,7 @@
         "permissionsCount_other": "{{count}} sañ-sañ",
         "renewalLabel": "Diiru yeesal",
         "amountLabel": "Budget",
-        "viewSecretLabel": "Connection string",
+        "viewSecretLabel": "Kod bu lëkkaloo",
         "deleteAccount": "Far lëkkaloo bi"
       },
       "createNWCAccount": {
@@ -3242,7 +3246,7 @@
         "balance": "Li nga am",
         "maxSupply": "Mboolem lim bu gën a bari",
         "tokenTicker": "Ticker token bi",
-        "tokenPubKey": "Caabi bu ubbeeku bu token bi",
+        "tokenPubKey": "ID bu token bi",
         "tokenInfo": "Xool xibaari token bi"
       },
       "giftPages": {
@@ -3421,7 +3425,9 @@
           "stayInApp": "Bàyyil app bi ubbi.",
           "claimedTitle": "Jël nañu kado bi",
           "reclaimedTitle": "Jotaat nañu kado bi",
-          "claimedSub": "Dina feeñ ci sa xaalis ci lu gaaw."
+          "claimedSub": "Dina feeñ ci sa xaalis ci lu gaaw.",
+          "dollarsOffTitle": "Kado bu dolaar la",
+          "dollarsOffSub": "Tëj mode Bitcoin rekk ci Tànneef yi ngir dolaar yi di liggéey, ba then dellu ubbi kado bi."
         }
       },
       "swapsPage": {
@@ -3447,7 +3453,7 @@
         "swapSlippageError": "\n\nJéemal yokk slippage bi nga nangu walla xaar ba marse bi gën a baax.",
         "swapLiquidityError": "\n\nJéemal wecci lim bu gën a tuuti walla xaar ba liquidity bi yokku.",
         "fullSwapError": "Am na njuumte gu ñu séentuwul ci wecci bi. Jéemaatal.",
-        "checkSwapMessage": "Coppitey njëg bu rëy",
+        "checkSwapMessage": "Coppitey njëg bu mag",
         "COMMENT": "MAKE SURE check swap message matches the high price imact spelling and order exactly",
         "swapConfimred": "Wecci bi antu na",
         "youSent": "Yónnee nga",
@@ -3537,6 +3543,7 @@
       }
     },
     "accumulationAddresses": {
+      "legacyBadge": "Bu ragg",
       "title": "Adreesu dajale yi",
       "subtitle": "Wecci stablecoin yi boppam ci BTC walla Dolaar",
       "navTitle": "Adrees yi",
@@ -3574,7 +3581,39 @@
         "selectAddress": "Tànnal adrees",
         "viewAll": "Xool adrees yi yépp",
         "selectAddressSub": "Am nga {{count}} adreesu {{asset}} ci {{chain}}.",
-        "created": "Sos nañu ko {{date}}"
+        "created": "Sos nañu ko {{date}}",
+        "minimum": "Dugal bu néew néew: {{amount}}. Dugal yu gën a néew dañu leen di tëj ba xaalis bi tollu.",
+        "legacyNote": "Adrees bu ragg la. Dafay wecci dugal yi ba noppi, waaye adrees yu bees dañu di wone taariixu dugal yi te dañu di delloo xaalis.",
+        "refresh": "Yeesal"
+      },
+      "deposits": {
+        "title": "Dugal yi",
+        "empty": "Amul dugal ba léegi",
+        "loadError": "Mënunu yóbbu dugal yi. Jéemaatal.",
+        "loadMore": "Yóbbu yeneen",
+        "unsupportedToken": "Token bi ñu nanguwul",
+        "requestRefund": "Laaj delloo xaalis",
+        "status": {
+          "converted": "Wecci nañu ko",
+          "processing": "Mingi dox",
+          "held": "Tëj nañu ko — wecciñu ko",
+          "refund_requested": "Laaj nañu delloo xaalis",
+          "refunded": "Delloo nañu ko",
+          "needs_support": "Jokkoo ak ndimbal"
+        }
+      },
+      "refund": {
+        "title": "Laaj delloo xaalis",
+        "body": "Bindal adrees bu sa kontorol ci {{chain}} bu mën a jot {{asset}}. Njëgu rezo dañu koy jële. Dugal bi dina wone rekk ne delloo nañu ko su ñu yónnee xaalis bi.",
+        "placeholder": "Adreesu delloo",
+        "confirm": "Laaj delloo xaalis",
+        "requested": "Laaj nañu delloo xaalis. Dina wone ne delloo nañu ko su ñu ko yónnee.",
+        "errors": {
+          "invalidAddress": "Adrees bii baaxul ci rezo bii.",
+          "notAvailable": "Amul delloo bu jàppandi ci dugal bii.",
+          "support": "Delloo bii dafay laaj ndimbal.",
+          "tryAgain": "Mënunu laaj delloo xaalis. Jéemaatal."
+        }
       },
       "create": {
         "pickAsset": "Tànnal xeetu xaalis bu fey bi",
@@ -3584,7 +3623,6 @@
         "alreadyExists": "Am nga ba noppi adrees ngir boole bii",
         "convertDesc": "Sa {{asset}} ci {{chain}} dinañu ko wecci ci {{receiveCurrency}}.",
         "createNewAddress": "Sos adrees bu bees",
-        "limitReached": "Agsi nga ci limu adrees bu gën a bari ci tànneef bii.",
         "pickChainSub": "Fan la xaalis bi di jóge?",
         "pickDestinationSub": "{{asset}} ci {{chain}} dafay soppiku jëm ci...",
         "arrivesIn": "Dina agsi ci sa xaalisu {{currency}}"
@@ -3597,6 +3635,8 @@
       },
       "errors": {
         "createFailed": "Mënunu sos adrees bi. Jéemaatal.",
+        "routeUnavailable": "Yoon bii amul léegi. Jéemaal beneen rezo walla jéemaatal ci kanam.",
+        "paused": "Adrees bii dañu ko taxawal te léegi dafay wecci dugal yi.",
         "deleteFailed": "Mënunu far adrees bi. Jéemaatal."
       }
     },

@@ -15,7 +15,7 @@ import { useSparkWallet } from '../../../../context-store/sparkContext';
 import GetThemeColors from '../../../hooks/themeColors';
 import { useGlobalInsets } from '../../../../context-store/insetsProvider';
 import BalanceCard, { getAssetBalanceText } from './homeLightning/balanceCard';
-import { isDollarDust } from '../../../functions/dollarBalance';
+import { formatFiat, formatSats } from '../../../functions/displayAmount';
 import BalanceActions from './homeLightning/balanceActions';
 import ConnectionErrorCard from './homeLightning/connectionErrorCard';
 import HomeCard from './homeLightning/homeCard';
@@ -23,10 +23,10 @@ import {
   AMOUNT_HERO_SIZE,
   CENTER,
   FONT,
+  HIDDEN_BALANCE_CLOSE,
   MAX_WEB_CONTENT_WIDTH,
   SIZES,
 } from '../../../constants';
-import FormattedSatText from '../../../functions/CustomElements/satTextDisplay';
 import Animated, {
   useSharedValue,
   useAnimatedScrollHandler,
@@ -54,7 +54,6 @@ import {
   isUsableRate,
   resolveDisplayUsdRate,
 } from '../../../functions/money';
-import formatBalanceAmount from '../../../functions/formatNumber';
 import handleDBStateChange from '../../../functions/handleDBStateChange';
 import TopFade from '../../../functions/CustomElements/redesign/TopFade';
 
@@ -65,10 +64,7 @@ const MemoizedStickyNavbarContainer = memo(
     backgroundColor,
     onLayout,
     navbarHeight,
-    balanceDenomination,
     totalBalance,
-    isTotalPreformatted,
-    isTotalDust,
     balanceOpacityStyle,
   }) {
     return (
@@ -88,13 +84,9 @@ const MemoizedStickyNavbarContainer = memo(
             style={[styles.navbarBalance, balanceOpacityStyle]}
             pointerEvents="none"
           >
-            <FormattedSatText
+            <ThemeText
               styles={styles.navbarBalanceText}
-              globalBalanceDenomination={balanceDenomination}
-              balance={totalBalance}
-              useBalance={isTotalPreformatted}
-              isDust={isTotalDust}
-              useSizing={true}
+              content={totalBalance}
             />
           </Animated.View>
         </View>
@@ -160,6 +152,7 @@ export default function HomeLightning() {
       showWalletConnectionError ||
       showSyncError);
   const isHidden = masterInfoObject.userBalanceDenomination === 'hidden';
+  const btcOnly = !!masterInfoObject.bitcoinOnlyMode;
   // Fiat mode shows the total at market rates (display only; totalSatValue and
   // dollarBalanceSat stay pool-valued). Null -> render the sats total instead.
   const isFiatMode = masterInfoObject.userBalanceDenomination === 'fiat';
@@ -173,29 +166,25 @@ export default function HomeLightning() {
         usdRate: resolveDisplayUsdRate(usdFiatStats, swapUSDPriceDollars),
       })
     : null;
-  const heroTotalProps =
+  const ctx = { masterInfoObject, fiatStats };
+  // Floored like the balance cards it sums (S-5).
+  const heroAmount =
     totalFiat == null
-      ? {
-          amount: totalSatValue,
-          masterInfoObject: isFiatMode
-            ? { ...masterInfoObject, userBalanceDenomination: 'sats' }
-            : masterInfoObject,
-        }
-      : {
-          amount: formatBalanceAmount(
-            totalFiat > 0 && totalFiat < 0.01 ? '0.01' : totalFiat.toFixed(2),
-            false,
-            masterInfoObject,
-          ),
-          convertAmount: false,
-          isDust: totalFiat > 0 && totalFiat < 0.01,
-          masterInfoObject,
-        };
-  const lastVisibleDenomination = useRef('sats');
-  if (!isHidden) {
-    lastVisibleDenomination.current = masterInfoObject.userBalanceDenomination;
-  }
-
+      ? formatSats(totalSatValue, ctx, {
+          as: isFiatMode ? 'sats' : 'user',
+          reveal: true,
+        })
+      : formatFiat(totalFiat, masterInfoObject.fiatCurrency, ctx, {
+          floor: true,
+        });
+  // Bitcoin-only: the other unit under the hero (fiat, or sats in fiat mode).
+  const secondaryAmount = !btcOnly
+    ? null
+    : isFiatMode
+    ? formatSats(totalSatValue, ctx, { as: 'sats' })
+    : isUsableRate(fiatStats, masterInfoObject.fiatCurrency)
+    ? formatSats(totalSatValue, ctx, { as: 'fiat', floor: true })
+    : null;
   const saveTimeoutRef = useRef(null);
   const initialValueRef = useRef(masterInfoObject.userBalanceDenomination);
   const scrollY = useSharedValue(0);
@@ -252,13 +241,11 @@ export default function HomeLightning() {
     }
     if (!isWalletLoaded) return;
 
-    // Tap hides and shows; sats vs fiat is chosen in Settings.
+    const next = { sats: 'fiat', fiat: 'hidden' }[
+      masterInfoObject.userBalanceDenomination
+    ];
     handleDBStateChange(
-      {
-        userBalanceDenomination: isHidden
-          ? lastVisibleDenomination.current
-          : 'hidden',
-      },
+      { userBalanceDenomination: next || 'sats' },
       setMasterInfoObject,
       toggleMasterInfoObject,
       saveTimeoutRef,
@@ -276,7 +263,7 @@ export default function HomeLightning() {
     };
   }, [bottomPadding]);
 
-  return (
+  const renderPage = children => (
     <GlobalThemeView edgeToEdge useStandardWidth={true}>
       <View style={[styles.container, { width: contentWidth }]}>
         <Animated.ScrollView
@@ -293,115 +280,177 @@ export default function HomeLightning() {
             backgroundColor={backgroundColor}
             onLayout={handleNavbarLayout}
             navbarHeight={navbarHeight}
-            balanceDenomination={
-              heroTotalProps.masterInfoObject.userBalanceDenomination
-            }
-            totalBalance={heroTotalProps.amount}
-            isTotalPreformatted={heroTotalProps.convertAmount === false}
-            isTotalDust={heroTotalProps.isDust}
+            totalBalance={isHidden ? HIDDEN_BALANCE_CLOSE : heroAmount}
             balanceOpacityStyle={balanceOpacityStyle}
           />
-          <ThemeText
-            content={t('constants.total_balance')}
-            variant={'hint'}
-            styles={styles.amountLabel}
-          />
-          <View style={styles.amount}>
-            <LayoutAnimationConfig skipEntering>
-              {isTotalLoaded ? (
-                <Animated.View
-                  key={isHidden ? 'hidden' : 'shown'}
-                  entering={enterAnim(
-                    FadeIn.duration(isHidden ? 150 : 250),
-                    reduced,
-                  )}
-                >
-                  <TouchableOpacity
-                    testID="home-total-balance"
-                    onPress={handleBalanceChange}
-                  >
-                    <AmountHero
-                      amountSize={AMOUNT_HERO_SIZE.primary}
-                      {...heroTotalProps}
-                      fiatStats={fiatStats}
-                      isHidden={isHidden}
-                    />
-                  </TouchableOpacity>
-                </Animated.View>
-              ) : (
-                <SkeletonBar width={176} height={46} borderRadius={14} />
-              )}
-            </LayoutAnimationConfig>
-          </View>
-          <BalanceActions />
-
-          <View style={styles.footer}>
-            <ConnectionErrorCard
-              visible={showWalletConnectionError || showSyncError}
-              isSyncError={!showWalletConnectionError && showSyncError}
-            />
-            {showBackupWalletWarning && (
-              <HomeCard
-                onPress={handleBackupRecovery}
-                lead={
-                  <Disc
-                    icon={'AlertTriangle'}
-                    size={44}
-                    iconSize={20}
-                    tone="danger"
-                  />
-                }
-                title={t('wallet.homeLightning.home.backupTitle')}
-                sub={t('wallet.homeLightning.home.backupSub')}
-              />
-            )}
-            <View style={styles.metricsRow}>
-              <BalanceCard
-                onPress={() => handleBalance('dollars')}
-                isBitcoin={false}
-                label={t('constants.dollars_upper')}
-                isHidden={isHidden}
-                isLoading={!isWalletLoaded}
-                isDust={isDollarDust(dollarBalanceToken)}
-                amount={getAssetBalanceText({
-                  isBitcoin: false,
-                  amount: dollarBalanceToken,
-                  masterInfoObject,
-                  fiatStats,
-                  roundUpDust: true,
-                })}
-              />
-              <BalanceCard
-                onPress={() => handleBalance('bitcoin')}
-                isBitcoin={true}
-                label={t('constants.bitcoin_upper')}
-                isHidden={isHidden}
-                isLoading={!isWalletLoaded}
-                amount={getAssetBalanceText({
-                  isBitcoin: true,
-                  amount: bitcoinBalance,
-                  masterInfoObject,
-                  fiatStats,
-                })}
-              />
-            </View>
-            {showTokensInformation && hasMoreThanUSDB && (
-              <HomeCard
-                onPress={handleTokens}
-                lead={
-                  <TokensIconRow
-                    tokens={sparkInformation.tokens}
-                    tokensImageCache={tokensImageCache}
-                  />
-                }
-                title={t('constants.tokens')}
-                sub={TokensNameRow(sparkInformation.tokens, t)}
-              />
-            )}
-          </View>
+          {children}
         </Animated.ScrollView>
       </View>
     </GlobalThemeView>
+  );
+
+  const alertCards = (
+    <>
+      <ConnectionErrorCard
+        visible={showWalletConnectionError || showSyncError}
+        isSyncError={!showWalletConnectionError && showSyncError}
+      />
+      {showBackupWalletWarning && (
+        <HomeCard
+          onPress={handleBackupRecovery}
+          lead={
+            <Disc
+              icon={'AlertTriangle'}
+              size={44}
+              iconSize={20}
+              tone="danger"
+            />
+          }
+          title={t('wallet.homeLightning.home.backupTitle')}
+          sub={t('wallet.homeLightning.home.backupSub')}
+        />
+      )}
+    </>
+  );
+
+  const tokensCard = showTokensInformation && hasMoreThanUSDB && (
+    <HomeCard
+      onPress={handleTokens}
+      lead={
+        <TokensIconRow
+          tokens={sparkInformation.tokens}
+          tokensImageCache={tokensImageCache}
+        />
+      }
+      title={t('constants.tokens')}
+      sub={TokensNameRow(sparkInformation.tokens, t)}
+    />
+  );
+
+  // Bitcoin-only Home: one balance, centred, over large Send/Receive tiles.
+  // The whole balance block (hero + other unit) toggles hidden.
+  if (btcOnly) {
+    return renderPage(
+      <>
+        <View style={styles.amountCentered}>
+          <LayoutAnimationConfig skipEntering>
+            {isTotalLoaded ? (
+              <Animated.View
+                key={isHidden ? 'hidden' : 'shown'}
+                entering={enterAnim(
+                  FadeIn.duration(isHidden ? 150 : 250),
+                  reduced,
+                )}
+              >
+                <TouchableOpacity
+                  testID="home-total-balance"
+                  onPress={handleBalanceChange}
+                  style={styles.balanceBlockCentered}
+                >
+                  <AmountHero
+                    amountSize={AMOUNT_HERO_SIZE.primary}
+                    amount={heroAmount}
+                    formatAmount={false}
+                    isHidden={isHidden}
+                  />
+                  {!isHidden && !!secondaryAmount && (
+                    <ThemeText
+                      content={secondaryAmount}
+                      variant={'hint'}
+                      styles={styles.secondaryAmount}
+                    />
+                  )}
+                </TouchableOpacity>
+              </Animated.View>
+            ) : (
+              <>
+                <SkeletonBar width={176} height={46} borderRadius={14} />
+                <View style={styles.secondarySkeleton}>
+                  <SkeletonBar width={110} height={24} borderRadius={10} />
+                </View>
+              </>
+            )}
+          </LayoutAnimationConfig>
+        </View>
+        <View style={styles.footerBtcOnly}>
+          {alertCards}
+          {tokensCard}
+          <BalanceActions tiles />
+        </View>
+      </>,
+    );
+  }
+
+  return renderPage(
+    <>
+      <ThemeText
+        content={t('constants.total_balance')}
+        variant={'hint'}
+        styles={styles.amountLabel}
+      />
+      <View style={styles.amount}>
+        <LayoutAnimationConfig skipEntering>
+          {isTotalLoaded ? (
+            <Animated.View
+              key={isHidden ? 'hidden' : 'shown'}
+              entering={enterAnim(
+                FadeIn.duration(isHidden ? 150 : 250),
+                reduced,
+              )}
+            >
+              <TouchableOpacity
+                testID="home-total-balance"
+                onPress={handleBalanceChange}
+              >
+                <AmountHero
+                  amountSize={AMOUNT_HERO_SIZE.primary}
+                  amount={heroAmount}
+                  formatAmount={false}
+                  isHidden={isHidden}
+                />
+              </TouchableOpacity>
+            </Animated.View>
+          ) : (
+            <SkeletonBar width={176} height={46} borderRadius={14} />
+          )}
+        </LayoutAnimationConfig>
+      </View>
+      <BalanceActions />
+
+      <View style={styles.footer}>
+        {alertCards}
+        <View style={styles.metricsRow}>
+          <BalanceCard
+            onPress={() => handleBalance('dollars')}
+            isBitcoin={false}
+            label={t('constants.dollars_upper')}
+            isHidden={isHidden}
+            isLoading={!isWalletLoaded}
+            amount={getAssetBalanceText({
+              isBitcoin: false,
+              amount: dollarBalanceToken,
+              masterInfoObject,
+              fiatStats,
+            })}
+          />
+
+          <BalanceCard
+            onPress={() => handleBalance('bitcoin')}
+            isBitcoin={true}
+            label={t('constants.bitcoin_upper')}
+            isHidden={isHidden}
+            isLoading={!isWalletLoaded}
+            amount={getAssetBalanceText({
+              isBitcoin: true,
+              amount: bitcoinBalance,
+              masterInfoObject,
+              fiatStats,
+            })}
+          />
+        </View>
+        {tokensCard}
+      </View>
+    </>,
   );
 }
 
@@ -423,6 +472,23 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
     paddingTop: 24,
     gap: 12,
+  },
+  amountCentered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 84,
+  },
+  footerBtcOnly: { gap: 12 },
+  balanceBlockCentered: { alignItems: 'center' },
+  secondarySkeleton: { height: 28, marginTop: 8, justifyContent: 'center' },
+  secondaryAmount: {
+    fontFamily: FONT.Title_Medium,
+    fontSize: SIZES.large,
+    lineHeight: 28,
+    includeFontPadding: false,
+    marginTop: 8,
+    marginBottom: 10,
   },
   metricsRow: {
     flexDirection: 'row',

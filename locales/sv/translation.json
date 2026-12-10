@@ -343,15 +343,15 @@
       "restoreDesc": "Har du redan en plånbok? Ta med dig den."
     },
     "legacyWebMigration": {
-      "title": "Blitz has been updated",
-      "description": "Log in once with your existing password to move your wallet over. Your balance, accounts and history stay the same.",
-      "passwordPlaceholder": "Password",
-      "button": "Log in & update",
+      "title": "Blitz har uppdaterats",
+      "description": "Logga in en gång med ditt nuvarande lösenord för att flytta över din plånbok. Ditt saldo, dina konton och din historik förblir desamma.",
+      "passwordPlaceholder": "Lösenord",
+      "button": "Logga in och uppdatera",
       "useRecoveryPhrase": "Använd min återställningsfras i stället",
       "recoveryConfirm": "Detta tar bort den gamla plånboken som sparats i den här webbläsaren och tar dig tillbaka till inställningen, där du kan återställa eller skapa en plånbok. Du behöver din återställningsfras för att komma åt dina befintliga medel.",
       "recoveryError": "Det gick inte att ta bort den gamla plånboken. Försök igen.",
-      "wrongPassword": "Wrong password, try again",
-      "error": "Update failed. Your wallet has not been changed — reload the page and try again."
+      "wrongPassword": "Fel lösenord, försök igen",
+      "error": "Uppdateringen misslyckades. Din plånbok har inte ändrats — ladda om sidan och försök igen."
     }
   },
   "adminLogin": {
@@ -1414,8 +1414,8 @@
         "splitDifferent": "Olika belopp",
         "splitEven": "Samma belopp",
         "sending": "Skickar",
-        "to": "to",
-        "fiatAmount": "{{currency}} amount",
+        "to": "till",
+        "fiatAmount": "Belopp i {{currency}}",
         "slideToSend": "Skjut för att skicka",
         "verified": "Verifierad",
         "viewAddress": "Visa adress",
@@ -1504,7 +1504,7 @@
         "allTokens": "Alla tokens",
         "searchTokens": "Sök tokens",
         "tokenOnSpark": "Token på Spark",
-        "ticker": "Ticker"
+        "ticker": "Tickersymbol"
       }
     },
     "exportTransactions": {
@@ -1851,7 +1851,7 @@
       "theme": "Tema",
       "light": "Ljus",
       "lightsOut": "Släck lamporna",
-      "dim": "Dim",
+      "dim": "Dämpad",
       "balDisplay": "Saldo",
       "prev": "Förhandsgranskning",
       "denomination": "Visa saldo som",
@@ -1873,7 +1873,7 @@
       "unknownSenderDesc": "Dölj transaktioner från personer som inte finns bland dina kontakter",
       "text1": "Stil för mörkt läge",
       "text2": "Släck lamporna",
-      "text3": "Dim",
+      "text3": "Dämpad",
       "text4": "Saldo Benämning",
       "text5": "Nuvarande valör",
       "text6": "Vänligen återanslut till internet för att byta valör",
@@ -2018,7 +2018,11 @@
       "title": "Information om plånboken",
       "sparkAddress": "Spark-adress",
       "pubKey": "Publik nyckel",
-      "copyA11y": "Kopiera {{label}}"
+      "copyA11y": "Kopiera {{label}}",
+      "walletMode": "Plånboksläge",
+      "walletModeTitle": "Endast Bitcoin",
+      "walletModeSub": "Visa bara Bitcoin-funktioner. Dölj token och dollar i hela appen.",
+      "bitcoinOnlyWarning": "När du aktiverar läget Endast Bitcoin döljs alla dollarsaldon och token-saldon du har. Dina medel är säkra, men du ser dem inte förrän du stänger av det här läget."
     },
     "sparkLrc20": {
       "balanceError": "Ditt nuvarande plånboksaldo är {{balance}}. Blitz lägger till en avgift på {{fee}} för alla BTKN-betalningar. Se till att du har lite Bitcoin i din plånbok för att skicka tokens.",
@@ -2056,7 +2060,7 @@
       "swap.expired": "Utgången"
     },
     "rootstockSwapInfo": {
-      "title": "Byte av ubåt",
+      "title": "Submarine Swap",
       "subtitle": "Rootstock-överföring",
       "id": "ID",
       "swapDetails": "Överför detaljer",
@@ -2082,7 +2086,7 @@
       "incoming": "{{amount}} avvaktande inkommande",
       "outgoing": "{{amount}} väntande utgående",
       "balance": "{{amount}} Liquid-saldo",
-      "rescan": "Rescan",
+      "rescan": "Skanna igen",
       "totalBalance": "Totalt saldo",
       "swapMessage": "Blitz Wallet kommer att försöka överföra dina Liquid-medel till Spark när du först laddar appen eller när du tar emot Liquid-betalningar.\n\nMen i vissa fall kan en överföring missas. För att flytta dessa medel till Spark manuellt, klicka bara på knappen Överför nedan.",
       "swap": "Överföring",
@@ -3242,7 +3246,7 @@
         "balance": "Balans",
         "maxSupply": "Max strömförsörjning",
         "tokenTicker": "Token-ticker",
-        "tokenPubKey": "Token Offentlig nyckel",
+        "tokenPubKey": "Token-ID",
         "tokenInfo": "Visa tokeninformation"
       },
       "giftPages": {
@@ -3421,7 +3425,9 @@
           "stayInApp": "Stanna kvar i appen.",
           "claimedTitle": "Gåva hämtad",
           "reclaimedTitle": "Gåva återställd",
-          "claimedSub": "Det visas i ditt saldo inom kort."
+          "claimedSub": "Det visas i ditt saldo inom kort.",
+          "dollarsOffTitle": "Det här är en dollargåva",
+          "dollarsOffSub": "Stäng av läget Endast Bitcoin i Inställningar för att aktivera dollar och öppna sedan den här gåvan igen."
         }
       },
       "swapsPage": {
@@ -3537,6 +3543,7 @@
       }
     },
     "accumulationAddresses": {
+      "legacyBadge": "Äldre",
       "title": "Ackumuleringsadresser",
       "subtitle": "Konvertera automatiskt stablecoins till BTC eller dollar",
       "navTitle": "Adresser",
@@ -3574,7 +3581,39 @@
         "selectAddress": "Välj adress",
         "viewAll": "Visa alla adresser",
         "selectAddressSub": "Du har {{count}} {{asset}}-adresser på {{chain}}.",
-        "created": "Skapad {{date}}"
+        "created": "Skapad {{date}}",
+        "minimum": "Minsta insättning: {{amount}}. Mindre insättningar hålls kvar tills tillräckligt mycket har anlänt.",
+        "legacyNote": "Det här är en äldre adress. Den konverterar fortfarande insättningar, men nyare adresser visar insättningshistorik och stöder återbetalningar.",
+        "refresh": "Uppdatera"
+      },
+      "deposits": {
+        "title": "Insättningar",
+        "empty": "Inga insättningar än",
+        "loadError": "Det gick inte att läsa in insättningar. Försök igen.",
+        "loadMore": "Läs in fler",
+        "unsupportedToken": "Token som inte stöds",
+        "requestRefund": "Begär återbetalning",
+        "status": {
+          "converted": "Konverterad",
+          "processing": "Bearbetas",
+          "held": "Kvarhållen — inte konverterad",
+          "refund_requested": "Återbetalning begärd",
+          "refunded": "Återbetald",
+          "needs_support": "Kontakta supporten"
+        }
+      },
+      "refund": {
+        "title": "Begär återbetalning",
+        "body": "Ange en adress som du kontrollerar på {{chain}} och som kan ta emot {{asset}}. Nätverksavgifter dras av. Insättningen visas som återbetald först när återbetalningen har skickats.",
+        "placeholder": "Adress för återbetalning",
+        "confirm": "Begär återbetalning",
+        "requested": "Återbetalning begärd. Den visas som återbetald när den har skickats.",
+        "errors": {
+          "invalidAddress": "Det är inte en giltig adress för den här kedjan.",
+          "notAvailable": "Ingen återbetalning är tillgänglig för den här insättningen.",
+          "support": "Den här återbetalningen behöver hjälp från supporten.",
+          "tryAgain": "Det gick inte att begära återbetalningen. Försök igen."
+        }
       },
       "create": {
         "pickAsset": "Välj betalningsvaluta",
@@ -3584,7 +3623,6 @@
         "alreadyExists": "Du har redan en adress för denna kombination",
         "convertDesc": "Din {{asset}} på {{chain}} kommer att konverteras till {{receiveCurrency}}",
         "createNewAddress": "Skapa ny adress",
-        "limitReached": "Du har nått det maximala antalet adresser för detta alternativ.",
         "pickChainSub": "Varifrån kommer pengarna?",
         "pickDestinationSub": "{{asset}} på {{chain}} omvandlas till…",
         "arrivesIn": "Anländer till ditt saldo i {{currency}}"
@@ -3597,6 +3635,8 @@
       },
       "errors": {
         "createFailed": "Det gick inte att skapa adressen. Försök igen.",
+        "routeUnavailable": "Den här vägen är inte tillgänglig just nu. Prova en annan kedja eller försök igen senare.",
+        "paused": "Den här adressen är pausad och konverterar inte insättningar just nu.",
         "deleteFailed": "Det gick inte att ta bort adressen. Försök igen."
       }
     },

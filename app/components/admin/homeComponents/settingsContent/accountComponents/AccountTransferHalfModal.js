@@ -24,6 +24,10 @@ import useCurrencyDisplay from '../../../../../hooks/useCurrencyDisplay';
 import useAmountInputConversion from '../../../../../hooks/useAmountInputConversion';
 import useDebounce from '../../../../../hooks/useDebounce';
 import { satsToFiat } from '../../../../../functions/money';
+import {
+  dollarsToMicros,
+  microsToDollars,
+} from '../../../../../functions/spark/swapAmountUtils';
 import useHandleBackPressNew from '../../../../../hooks/useHandleBackPressNew';
 import useAccountBalancePreviews from '../../../../../hooks/useAccountBalancePreviews';
 
@@ -43,7 +47,7 @@ import ResultAnimation from '../../../../../functions/CustomElements/redesign/Re
 import AnimatedStep from '../../../../../functions/CustomElements/redesign/AnimatedStep';
 import { SheetResult } from '../../savings/savingsSheetParts';
 import SheetHeader from '../../../../../functions/CustomElements/redesign/SheetHeader';
-import displayCorrectDenomination from '../../../../../functions/displayCorrectDenomination';
+import { formatSats, formatUsd } from '../../../../../functions/displayAmount';
 
 import {
   executeAccountTransfer,
@@ -298,7 +302,7 @@ export default function AccountTransferHalfModal({
     ? activeDollarBalance
     : sourceBalance.usdDollars;
   const sourceStatus = isSourceActive ? 'ready' : sourceBalance.status;
-  const sourceUsdMicros = Math.round(sourceUsdDollars * 1e6);
+  const sourceUsdMicros = dollarsToMicros(sourceUsdDollars);
 
   const { computeTotalSats } = useAccountBalancePreviews();
 
@@ -415,10 +419,10 @@ export default function AccountTransferHalfModal({
     primaryDisplay.denomination === 'fiat' &&
     normalizedDisplayCurrency === 'USD';
   const amountOut = isUsdAsset
-    ? Math.round(
-        (isTypingUsd
-          ? Number(amountValue)
-          : satsToFiat(btcAmountSats, usdFiatStats) || 0) * 1e6,
+    ? dollarsToMicros(
+        isTypingUsd
+          ? amountValue
+          : satsToFiat(btcAmountSats, usdFiatStats) || 0,
       )
     : btcAmountSats;
 
@@ -573,7 +577,7 @@ export default function AccountTransferHalfModal({
           parentContactsPubKey: globalContactsInformation?.myProfile?.uuid,
           amountMsat: isUsdAsset
             ? Math.round(
-                (amountOut / 1e6) *
+                microsToDollars(amountOut) *
                   (swapUSDPriceDollars > 0
                     ? SATSPERBITCOIN / swapUSDPriceDollars
                     : 0) *
@@ -651,19 +655,11 @@ export default function AccountTransferHalfModal({
 
   const fromName = getAccountName(sourceAccount, t);
   const toName = getAccountName(destinationAccount, t);
-  const amountMasterInfo = {
-    ...masterInfoObject,
-    userBalanceDenomination: isUsdAsset ? 'fiat' : 'sats',
-  };
-  const amountDisplayProps = isUsdAsset
-    ? {
-        amount: (amountOut / 1e6).toFixed(2),
-        masterInfoObject: amountMasterInfo,
-        fiatStats: usdFiatStats,
-        forceCurrency: 'USD',
-        convertAmount: false,
-      }
-    : { amount: amountOut, masterInfoObject: amountMasterInfo, fiatStats };
+  // The amount moved, in the asset's own unit (finished text).
+  const amountText = isUsdAsset
+    ? formatUsd(microsToDollars(amountOut), { masterInfoObject })
+    : formatSats(amountOut, { masterInfoObject, fiatStats }, { as: 'sats' });
+  const amountDisplayProps = { amount: amountText, formatAmount: false };
 
   return (
     <View style={styles.container}>
@@ -831,7 +827,7 @@ export default function AccountTransferHalfModal({
             subtitle={t(
               'settings.accountComponents.transferModal.sendingSubtitle',
               {
-                amount: displayCorrectDenomination(amountDisplayProps),
+                amount: amountText,
                 from: fromName,
                 to: toName,
               },

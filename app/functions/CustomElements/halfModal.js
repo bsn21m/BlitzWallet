@@ -43,6 +43,7 @@ import SelectLRC20Token from '../../components/admin/homeComponents/sendBitcoin/
 import SelectPaymentMethod from '../../components/admin/homeComponents/sendBitcoin/components/selectPaymentMethod';
 import ViewAllTokensHalfModal from '../../components/admin/homeComponents/homeLightning/viewAllTokensHalfModal';
 import CreateAccumulationAddressModal from '../../components/admin/homeComponents/accumulationAddresses/CreateAccumulationAddressModal';
+import AccumulationRefundHalfModal from '../../components/admin/homeComponents/accumulationAddresses/AccumulationRefundHalfModal';
 import AccumulationAddressSelectHalfModal from '../../components/admin/homeComponents/accumulationAddresses/AccumulationAddressSelectHalfModal';
 
 import Animated, {
@@ -359,7 +360,6 @@ export default function CustomHalfModal(props) {
             selectedContact={props.route.params?.selectedContact}
             txParsed={props.route.params?.txParsed}
             amount={props.route.params?.amount}
-            amountDust={props.route.params?.amountDust}
             timestamp={props.route.params?.timestamp}
           />
         );
@@ -664,6 +664,15 @@ export default function CustomHalfModal(props) {
       case 'createAccumulationAddress':
         return (
           <CreateAccumulationAddressModal
+            handleBackPressFunction={handleBackPressFunction}
+            setContentHeight={setContentHeight}
+            setDismissLocked={setDismissLocked}
+          />
+        );
+      case 'accumulationRefund':
+        return (
+          <AccumulationRefundHalfModal
+            {...props?.route?.params}
             handleBackPressFunction={handleBackPressFunction}
             setContentHeight={setContentHeight}
             setDismissLocked={setDismissLocked}

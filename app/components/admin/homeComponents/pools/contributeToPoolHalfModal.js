@@ -26,7 +26,8 @@ import AnimatedStep, {
   growThenStep,
   useStepSheetHeight,
 } from '../../../../functions/CustomElements/redesign/AnimatedStep';
-import displayCorrectDenomination from '../../../../functions/displayCorrectDenomination';
+import { formatSats } from '../../../../functions/displayAmount';
+import noWrapDigits from '../../../../functions/noWrapDigits';
 import ThemeIcon from '../../../../functions/CustomElements/themeIcon';
 import GetThemeColors from '../../../../hooks/themeColors';
 import { useFlashnet } from '../../../../../context-store/flashnetContext';
@@ -37,8 +38,10 @@ import useHandleBackPressNew from '../../../../hooks/useHandleBackPressNew';
 import { useUserBalanceContext } from '../../../../../context-store/userBalanceContext';
 import { validatePoolPayment } from './poolPaymentValidation';
 import {
+  dollarsToMicros,
   BTC_ASSET_ADDRESS,
   dollarsToSats,
+  microsToSats,
   satsToDollars,
   USD_ASSET_ADDRESS,
 } from '../../../../functions/spark/swapAmountUtils';
@@ -133,7 +136,7 @@ export default function ContributeToPoolHalfModal({
   useHandleBackPressNew(handleBackPress);
 
   const formatAmount = amount =>
-    displayCorrectDenomination({ amount, masterInfoObject, fiatStats });
+    formatSats(amount, { masterInfoObject, fiatStats }, { reveal: true });
 
   const validate = sats =>
     validatePoolPayment({
@@ -181,10 +184,12 @@ export default function ContributeToPoolHalfModal({
       let swapPaymentQuote = {};
 
       if (paymentMethod === 'USD') {
-        const amountToSendDollars = paymentAmountUSD * Math.pow(10, 6);
-        const usdBalanceDollars = dollarBalanceToken * Math.pow(10, 6);
+        // Not dollarsToMicros: the sats target is sub-cent, so round the
+        // micros up (after toFixed drops float noise) to never fund short.
+        const amountToSendMicros = paymentAmountUSD * 1e6;
+        const usdBalanceMicros = dollarsToMicros(dollarBalanceToken);
 
-        const maxAmount = Math.min(amountToSendDollars, usdBalanceDollars);
+        const maxAmount = Math.min(amountToSendMicros, usdBalanceMicros);
         const usdAmount = Math.ceil(parseFloat(maxAmount.toFixed(2)));
 
         const simResult = await simulateSwap(currentWalletMnemoinc, {
@@ -200,8 +205,8 @@ export default function ContributeToPoolHalfModal({
           );
         }
 
-        const satFee = dollarsToSats(
-          simResult.simulation.feePaidAssetIn / 1000000,
+        const satFee = microsToSats(
+          simResult.simulation.feePaidAssetIn,
           poolInfoRef.currentPriceAInB,
         );
 
@@ -392,7 +397,9 @@ export default function ContributeToPoolHalfModal({
         <View style={styles.loading}>
           <StepProgress
             title={t('wallet.pools.sendingContribution')}
-            subtitle={`${formatAmount(selectedAmountSats)} ${toPoolText}`}
+            subtitle={`${noWrapDigits(
+              formatAmount(selectedAmountSats),
+            )} ${toPoolText}`}
           />
         </View>
       </AnimatedStep>

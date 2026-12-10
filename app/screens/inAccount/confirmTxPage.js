@@ -22,7 +22,10 @@ import GetThemeColors from '../../hooks/themeColors';
 import { useSparkWallet } from '../../../context-store/sparkContext';
 import formatTokensNumber from '../../functions/lrc20/formatTokensBalance';
 import { useTranslation } from 'react-i18next';
-import customUUID from '../../functions/customUUID';
+import {
+  createBlitzContact,
+  createLNURLContact,
+} from '../../functions/contacts/contactStorage';
 import { useGlobalContactsInfo } from '../../../context-store/globalContacts';
 import { getSingleContact } from '../../../db';
 import { getCachedProfileImage } from '../../functions/cachedImage';
@@ -204,6 +207,7 @@ export default function ConfirmTxPage(props) {
   const lnurlUsername = lnurlAddress?.split('@')[0]?.toLowerCase();
   const blitzContactInfo = props.route.params?.blitzContactInfo;
   const displayAmount = props.route.params?.displayAmount;
+  const displaySats = props.route.params?.displaySats;
   const stablecoinInfo = props.route.params?.stablecoinInfo;
   // The display currency the user entered/reviewed the payment in (e.g. EUR),
   // passed from the send screens so the success amount matches what they saw.
@@ -479,14 +483,18 @@ export default function ConfirmTxPage(props) {
   // The exact string AmountHero shows; the dust only re-forms an identical one.
   const heroText =
     displayAmount && paymentDisplay
-      ? formatAmountText(displayAmount, {
-          masterInfoObject,
-          primaryDisplay: paymentDisplay,
-          conversionFiatStats: paymentDisplay.forceFiatStats,
-          isUsingLRC20: !!displayTokenTicker,
-          tokenDecimals: token?.tokenMetadata?.decimals ?? 0,
-          displayTokenTicker,
-        })
+      ? formatAmountText(
+          displayAmount,
+          {
+            masterInfoObject,
+            primaryDisplay: paymentDisplay,
+            conversionFiatStats: paymentDisplay.forceFiatStats,
+            isUsingLRC20: !!displayTokenTicker,
+            tokenDecimals: token?.tokenMetadata?.decimals ?? 0,
+            displayTokenTicker,
+          },
+          displaySats,
+        )
       : null;
   // A failed send keeps the amount it tried to send (muted) when the send
   // screen passed it, so the dust re-forms it and the page says what failed.
@@ -548,15 +556,9 @@ export default function ConfirmTxPage(props) {
 
         {showHero && (
           <View style={styles.amountBox} onLayout={trackAmount('amount')}>
-            <Reveal
-              at={at.amount}
-              style={heroText != null && styles.heroAmount}
-            >
+            <Reveal at={at.amount} style={styles.heroAmount}>
               <View
-                style={[
-                  heroText != null && styles.heroAmount,
-                  amountHidden && styles.hiddenAmount,
-                ]}
+                style={[styles.heroAmount, amountHidden && styles.hiddenAmount]}
               >
                 {heroText != null ? (
                   <AmountHero
@@ -573,10 +575,10 @@ export default function ConfirmTxPage(props) {
                       !didSucceed && { color: tokens.muted },
                     ]}
                     neverHideBalance={true}
+                    autoAdjustFontSize
                     balance={isLRC20Payment ? formattedTokensBalance : amount}
                     useCustomLabel={isLRC20Payment}
                     customLabel={token?.tokenMetadata?.tokenTicker}
-                    useMillionDenomination={true}
                     globalBalanceDenomination={
                       paymentDisplay && !isLRC20Payment
                         ? paymentDisplay.denomination
@@ -740,16 +742,9 @@ export default function ConfirmTxPage(props) {
                   }
                   const user = results[0];
                   await getCachedProfileImage(user.contacts.myProfile.uuid);
-                  const newContact = {
-                    name: user.contacts.myProfile.name || '',
-                    bio: user.contacts.myProfile.bio || '',
-                    uniqueName: user.contacts.myProfile.uniqueName || '',
-                    uuid: user.contacts.myProfile.uuid,
-                    isFavorite: false,
-                    transactions: [],
-                    unlookedTransactions: 0,
-                    isAdded: true,
-                  };
+                  const newContact = createBlitzContact(
+                    user.contacts.myProfile,
+                  );
                   navigate.replace('ExpandedAddContactsPage', { newContact });
                 } catch (err) {
                   setIsAddingContact(false);
@@ -759,21 +754,10 @@ export default function ConfirmTxPage(props) {
                     });
                 }
               } else {
-                const uuid = customUUID();
-                if (!uuid) return;
-                const newContact = {
+                const newContact = createLNURLContact({
                   name: lnurlAddress.split('@')[0],
-                  bio: '',
-                  uniqueName: '',
-                  isFavorite: false,
-                  transactions: [],
-                  unlookedTransactions: 0,
                   receiveAddress: lnurlAddress,
-                  isAdded: true,
-                  isLNURL: true,
-                  profileImage: '',
-                  uuid,
-                };
+                });
                 navigate.replace('ExpandedAddContactsPage', { newContact });
               }
             }}
@@ -790,16 +774,7 @@ export default function ConfirmTxPage(props) {
               backgroundColor: 'unset',
             }}
             actionFunction={() => {
-              const newContact = {
-                name: blitzContactInfo.name || '',
-                bio: blitzContactInfo.bio || '',
-                uniqueName: blitzContactInfo.uniqueName || '',
-                uuid: blitzContactInfo.uuid,
-                isFavorite: false,
-                transactions: [],
-                unlookedTransactions: 0,
-                isAdded: true,
-              };
+              const newContact = createBlitzContact(blitzContactInfo);
               navigate.replace('ExpandedAddContactsPage', { newContact });
             }}
             textContent={t('contacts.contactsPage.addContactButton')}
@@ -849,6 +824,7 @@ const styles = StyleSheet.create({
     fontSize: AMOUNT_HERO_SIZE.primary,
     letterSpacing: -(AMOUNT_HERO_SIZE.primary * 0.035),
     includeFontPadding: false,
+    textAlign: 'center',
   },
   recipientWrap: { alignSelf: 'center', maxWidth: 300, marginTop: 12 },
   recipient: {

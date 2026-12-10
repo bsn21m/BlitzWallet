@@ -17,13 +17,11 @@ import {
 } from '../../../../constants';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useState, useRef, useCallback } from 'react';
-import { encriptMessage } from '../../../../functions/messaging/encodingAndDecodingMessages';
 import { CustomKeyboardAvoidingView } from '../../../../functions/CustomElements';
 import CustomButton from '../../../../functions/CustomElements/button';
 import { useGlobalContactsInfo } from '../../../../../context-store/globalContacts';
 import GetThemeColors from '../../../../hooks/themeColors';
 import { useGlobalThemeContext } from '../../../../../context-store/theme';
-import { useKeysContext } from '../../../../../context-store/keys';
 
 import { keyboardGoBack } from '../../../../functions/customNavigation';
 import { useTranslation } from 'react-i18next';
@@ -78,7 +76,6 @@ export default function EditMyProfilePage(props) {
               ...globalContactsInformation.myProfile,
               didEditProfile: true,
             },
-            addedContacts: globalContactsInformation.addedContacts,
           },
           true,
         );
@@ -305,14 +302,13 @@ function InnerContent({
   selectedAddedContact,
   fromSettings,
 }) {
-  const { contactsPrivateKey, publicKey } = useKeysContext();
   const { cache } = useImageCache();
   const { backgroundOffset, tokens } = GetThemeColors();
   const { masterInfoObject } = useGlobalContextProvider();
   const {
-    decodedAddedContacts,
     globalContactsInformation,
     toggleGlobalContactsInformation,
+    updateContacts,
   } = useGlobalContactsInfo();
   const { t } = useTranslation();
   const {
@@ -494,15 +490,21 @@ function InnerContent({
           />
           <MyProfileRows myContact={myContact} navigate={navigate} t={t} />
 
-          <SectionHeader
-            style={styles.sectionHeader}
-            title={t('contacts.editMyProfilePage.receiveCurrencyPreference')}
-          />
-          <ReceiveCurrencyRow
-            masterInfoObject={masterInfoObject}
-            navigate={navigate}
-            t={t}
-          />
+          {!masterInfoObject.bitcoinOnlyMode && (
+            <>
+              <SectionHeader
+                style={styles.sectionHeader}
+                title={t(
+                  'contacts.editMyProfilePage.receiveCurrencyPreference',
+                )}
+              />
+              <ReceiveCurrencyRow
+                masterInfoObject={masterInfoObject}
+                navigate={navigate}
+                t={t}
+              />
+            </>
+          )}
 
           <CustomButton
             buttonStyles={{
@@ -690,34 +692,19 @@ function InnerContent({
       ) {
         keyboardGoBack(navigate);
       } else {
-        let newAddedContacts = [...decodedAddedContacts];
-        const indexOfContact = decodedAddedContacts.findIndex(
-          obj => obj.uuid === selectedAddedContact.uuid,
-        );
-
-        let contact = newAddedContacts[indexOfContact];
-
-        contact['name'] = inputs.name.trim();
-        contact['nameLower'] = inputs.name.trim().toLowerCase();
-        if (
-          selectedAddedContact.isLNURL &&
-          selectedAddedContact?.receiveAddress !== inputs.receiveAddress
-        ) {
-          contact['receiveAddress'] = inputs.receiveAddress.trim();
-        }
-
-        toggleGlobalContactsInformation(
-          {
-            myProfile: {
-              ...globalContactsInformation.myProfile,
-            },
-            addedContacts: encriptMessage(
-              contactsPrivateKey,
-              publicKey,
-              JSON.stringify(newAddedContacts),
-            ),
-          },
-          true,
+        updateContacts(list =>
+          list.map(c =>
+            c.uuid === selectedAddedContact.uuid
+              ? {
+                  ...c,
+                  name: inputs.name.trim(),
+                  ...(selectedAddedContact.isLNURL &&
+                  selectedAddedContact.receiveAddress !== inputs.receiveAddress
+                    ? { receiveAddress: inputs.receiveAddress.trim() }
+                    : {}),
+                }
+              : c,
+          ),
         );
         keyboardGoBack(navigate);
       }

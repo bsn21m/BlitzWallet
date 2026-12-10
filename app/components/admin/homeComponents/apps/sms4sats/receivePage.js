@@ -23,8 +23,6 @@ import sendStorePayment from '../../../../../functions/apps/payments';
 import { useSparkWallet } from '../../../../../../context-store/sparkContext';
 import { useActiveCustodyAccount } from '../../../../../../context-store/activeAccount';
 import { useGlobalContextProvider } from '../../../../../../context-store/context';
-import { encriptMessage } from '../../../../../functions/messaging/encodingAndDecodingMessages';
-import { useKeysContext } from '../../../../../../context-store/keys';
 import { useGlobalInsets } from '../../../../../../context-store/insetsProvider';
 import { useNodeContext } from '../../../../../../context-store/nodeContext';
 import ThemeIcon from '../../../../../functions/CustomElements/themeIcon';
@@ -33,7 +31,7 @@ import { copyToClipboard } from '../../../../../functions';
 import { useToast } from '../../../../../../context-store/toastManager';
 import useHandleBackPressNew from '../../../../../hooks/useHandleBackPressNew';
 import { KeyboardController } from 'react-native-keyboard-controller';
-import { displayDenominationWithDust } from '../../../../../functions/displayCorrectDenomination';
+import { formatSats } from '../../../../../functions/displayAmount';
 import TopBar from '../../../../../functions/CustomElements/redesign/TopBar';
 import Skeleton from '../../../../../functions/CustomElements/redesign/Skeleton';
 import PageHeader from '../../../../../functions/CustomElements/redesign/PageHeader';
@@ -87,15 +85,13 @@ export default function SMSMessagingReceivedPage(props) {
   };
   const location = toSms4SatsCountryId(selectedCountry.value);
   const [services, setServices] = useState([]);
-  const { publicKey, contactsPrivateKey } = useKeysContext();
   const { masterInfoObject } = useGlobalContextProvider();
   const { currentWalletMnemoinc } = useActiveCustodyAccount();
   const { sparkInformation } = useSparkWallet();
   const { fiatStats } = useNodeContext();
   const { t } = useTranslation();
   const [searchInput, setSearchInput] = useState('');
-  const { decodedMessages, toggleGlobalAppDataInformation } =
-    useGlobalAppData();
+  const { decodedMessages, saveMessagesApp } = useGlobalAppData();
   // { status: 'ready' | 'unavailable' | 'pending', number, title, paidSats }
   const [result, setResult] = useState(null);
   const { showToast } = useToast();
@@ -138,18 +134,6 @@ export default function SMSMessagingReceivedPage(props) {
     fetchServices();
   }, [navigate, t, location]);
 
-  const saveMessagesToDB = useCallback(
-    messageObject => {
-      const em = encriptMessage(
-        contactsPrivateKey,
-        publicKey,
-        JSON.stringify(messageObject),
-      );
-      return toggleGlobalAppDataInformation({ messagesApp: em }, true);
-    },
-    [contactsPrivateKey, publicKey, toggleGlobalAppDataInformation],
-  );
-
   // Called by the confirm sheet with the order it created and priced.
   const handlePurchase = useCallback(
     async invoiceInfo => {
@@ -176,7 +160,7 @@ export default function SMSMessagingReceivedPage(props) {
         setPurchaseMessage(t('apps.sms4sats.sendPage.payingMessage'));
         // The access token is the only way back to this order: keep it
         // before paying (docs: persist it before navigating away).
-        await saveMessagesToDB(withOrder({}));
+        await saveMessagesApp(withOrder({}));
 
         const paymentResponse = await sendStorePayment({
           invoice: invoiceInfo.payreq,
@@ -190,7 +174,7 @@ export default function SMSMessagingReceivedPage(props) {
           currentWalletMnemoinc,
         });
         if (!paymentResponse.didWork) {
-          await saveMessagesToDB(original);
+          await saveMessagesApp(original);
           throw new Error(t('errormessages.paymentError'));
         }
 
@@ -221,7 +205,7 @@ export default function SMSMessagingReceivedPage(props) {
           paidSats: invoiceInfo.amountSat + fee,
         };
         if (order?.phoneNumber) {
-          await saveMessagesToDB(
+          await saveMessagesApp(
             withOrder({
               number: order.phoneNumber,
               country: order.countryName,
@@ -234,7 +218,7 @@ export default function SMSMessagingReceivedPage(props) {
             number: order.phoneNumber,
           });
         } else if (RECEIVE_TERMINAL_STATES.includes(order?.status)) {
-          await saveMessagesToDB(
+          await saveMessagesApp(
             withOrder({ isPending: false, isRefunded: true }),
           );
           setResult({ ...baseResult, status: 'unavailable' });
@@ -252,7 +236,7 @@ export default function SMSMessagingReceivedPage(props) {
       sparkInformation,
       currentWalletMnemoinc,
       masterInfoObject,
-      saveMessagesToDB,
+      saveMessagesApp,
       decodedMessages,
       navigate,
       t,
@@ -315,21 +299,17 @@ export default function SMSMessagingReceivedPage(props) {
   useHandleBackPressNew(handleBackPress);
 
   if (result) {
-    const paid = displayDenominationWithDust({
-      amount: result.paidSats,
-      masterInfoObject: {
-        ...masterInfoObject,
-        userBalanceDenomination: 'sats',
-      },
-      fiatStats,
-    });
+    const paid = formatSats(
+      result.paidSats,
+      { masterInfoObject, fiatStats },
+      { as: 'sats' },
+    );
     return (
       <SMSNumberResult
         result={result}
         contentWidth={contentWidth}
         onDone={done}
-        paidText={paid.text}
-        paidDust={paid.isDust}
+        paidText={paid}
         onCopy={number => copyToClipboard(number, showToast)}
       />
     );
@@ -438,7 +418,6 @@ function SMSNumberResult({
   contentWidth,
   onDone,
   paidText,
-  paidDust = false,
   onCopy,
 }) {
   const { t } = useTranslation();
@@ -457,7 +436,6 @@ function SMSNumberResult({
                 title: result.title,
                 amount: paidText,
               })}
-              subDustAmount={paidDust ? paidText : undefined}
             />
             <View
               style={[styles.numberCard, { backgroundColor: tokens.surface }]}

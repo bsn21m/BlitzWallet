@@ -46,13 +46,15 @@ import { useActiveCustodyAccount } from '../../../../../context-store/activeAcco
 import { useFlashnet } from '../../../../../context-store/flashnetContext';
 import { sparkPaymenWrapper } from '../../../../functions/spark/payments';
 import {
+  dollarsToMicros,
   getLightningPaymentQuote,
-  dollarsToSats,
+  microsToSats,
   USD_ASSET_ADDRESS,
 } from '../../../../functions/spark/flashnet';
 import useHandleBackPressNew from '../../../../hooks/useHandleBackPressNew';
 import { KeyboardController } from 'react-native-keyboard-controller';
-import displayCorrectDenomination from '../../../../functions/displayCorrectDenomination';
+import { formatSats } from '../../../../functions/displayAmount';
+import noWrapDigits from '../../../../functions/noWrapDigits';
 import { useNodeContext } from '../../../../../context-store/nodeContext';
 import TopBar from '../../../../functions/CustomElements/redesign/TopBar';
 import TopHeader from '../../../../functions/CustomElements/redesign/TopHeader';
@@ -339,7 +341,7 @@ export default function BitrefillShopModal() {
           }
 
           const tokenAmountRequired = usdQuote.quote.tokenAmountRequired;
-          const userDollarBalance = dollarBalanceToken * Math.pow(10, 6);
+          const userDollarBalance = dollarsToMicros(dollarBalanceToken);
 
           if (userDollarBalance < tokenAmountRequired) {
             navigateError(t('screens.bitrefill.insufficientBalance'));
@@ -347,8 +349,8 @@ export default function BitrefillShopModal() {
           }
 
           const estimatedAmmFeeSat = Math.round(
-            dollarsToSats(
-              usdQuote.quote.estimatedAmmFee / Math.pow(10, 6),
+            microsToSats(
+              usdQuote.quote.estimatedAmmFee,
               poolInfoRef.currentPriceAInB,
             ),
           );
@@ -415,19 +417,21 @@ export default function BitrefillShopModal() {
   );
 
   const openPaymentMethodSelection = useCallback(() => {
-    const amount = displayCorrectDenomination({
-      amount: pendingPaymentIntentRef.current?.amountSats || 0,
-      masterInfoObject: {
-        ...masterInfoObject,
-        userBalanceDenomination: 'sats',
-      },
-      fiatStats,
-    });
+    // Only one funding source in Bitcoin-only mode, so skip the picker.
+    if (masterInfoObject?.bitcoinOnlyMode) {
+      payWithMethod('BTC');
+      return;
+    }
+    const amount = formatSats(
+      pendingPaymentIntentRef.current?.amountSats || 0,
+      { masterInfoObject, fiatStats },
+      { as: 'sats' },
+    );
     naivgate.navigate('CustomHalfModal', {
       wantedContent: 'SelectPaymentMethod',
       selectedPaymentMethod: null,
       sub: t('screens.bitrefill.orderAmount', { amount }),
-      confirmText: `${t('constants.pay')} ${amount}`,
+      confirmText: `${t('constants.pay')} ${noWrapDigits(amount)}`,
       onSelectMethod: method => payWithMethod(method),
     });
   }, [naivgate, payWithMethod, t, masterInfoObject, fiatStats]);

@@ -351,15 +351,15 @@
       "restoreDesc": "Уже есть кошелёк? Импортируйте его."
     },
     "legacyWebMigration": {
-      "title": "Blitz has been updated",
-      "description": "Log in once with your existing password to move your wallet over. Your balance, accounts and history stay the same.",
-      "passwordPlaceholder": "Password",
-      "button": "Log in & update",
+      "title": "Blitz обновлён",
+      "description": "Войдите один раз со своим текущим паролем, чтобы перенести кошелёк. Ваш баланс, аккаунты и история останутся прежними.",
+      "passwordPlaceholder": "Пароль",
+      "button": "Войти и обновить",
       "useRecoveryPhrase": "Использовать фразу восстановления",
       "recoveryConfirm": "Старый кошелёк, сохранённый в этом браузере, будет удалён. Вы вернётесь к настройке, где сможете восстановить или создать кошелёк. Для доступа к имеющимся средствам вам понадобится фраза восстановления.",
       "recoveryError": "Не удалось удалить старый кошелёк. Попробуйте ещё раз.",
-      "wrongPassword": "Wrong password, try again",
-      "error": "Update failed. Your wallet has not been changed — reload the page and try again."
+      "wrongPassword": "Неверный пароль, попробуйте ещё раз",
+      "error": "Не удалось обновить. Ваш кошелёк не был изменён — перезагрузите страницу и попробуйте ещё раз."
     }
   },
   "adminLogin": {
@@ -1208,6 +1208,8 @@
       "goal": "Цель: ",
       "payment_one": "{{count}} платёж",
       "payment_other": "{{count}} платежей",
+      "payment_few": "{{count}} платежа",
+      "payment_many": "{{count}} платежей",
       "closed": "Закрыт ",
       "pool": "Пул",
       "createdBy": "От ",
@@ -1227,6 +1229,8 @@
       "organizer": "Организатор",
       "contributorCount_one": "{{count}} человек",
       "contributorCount_other": "{{count}} человек",
+      "contributorCount_few": "{{count}} человека",
+      "contributorCount_many": "{{count}} человек",
       "pool_contribution_label": "Взнос в пул \"{{poolName}}\"",
       "closing_pool_label": "Закрытие пула: {{poolName}}",
       "late_pool_contribution_label": "Поздний взнос в \"{{poolName}}\"",
@@ -1424,8 +1428,8 @@
         "splitDifferent": "Разные суммы",
         "splitEven": "Одинаковая сумма",
         "sending": "Отправка",
-        "to": "to",
-        "fiatAmount": "{{currency}} amount",
+        "to": "к",
+        "fiatAmount": "Сумма в {{currency}}",
         "slideToSend": "Сдвиньте для отправки",
         "verified": "Проверено",
         "viewAddress": "Показать адрес",
@@ -2028,7 +2032,11 @@
       "title": "Инфо о кошельке",
       "sparkAddress": "Адрес Spark",
       "pubKey": "Публичный ключ",
-      "copyA11y": "Копировать {{label}}"
+      "copyA11y": "Копировать {{label}}",
+      "walletMode": "Режим кошелька",
+      "walletModeTitle": "Только Bitcoin",
+      "walletModeSub": "Показывать только функции Bitcoin. Скрыть токены и доллары во всём приложении.",
+      "bitcoinOnlyWarning": "Включение режима «Только Bitcoin» скроет все ваши балансы в долларах и токенах. Ваши средства в безопасности, но вы не увидите их, пока не выключите этот режим."
     },
     "sparkLrc20": {
       "balanceError": "Текущий баланс кошелька: {{balance}}. Blitz берёт комиссию {{fee}} со всех платежей BTKN. Чтобы отправлять токены, в кошельке должно быть немного Bitcoin.",
@@ -3268,7 +3276,7 @@
         "balance": "Баланс",
         "maxSupply": "Макс. эмиссия",
         "tokenTicker": "Тикер",
-        "tokenPubKey": "Pubkey токена",
+        "tokenPubKey": "ID токена",
         "tokenInfo": "Просмотреть информацию о токене"
       },
       "giftPages": {
@@ -3465,7 +3473,9 @@
           "stayInApp": "Пожалуйста, оставайтесь в приложении.",
           "claimedTitle": "Подарок получен",
           "reclaimedTitle": "Подарок возвращён",
-          "claimedSub": "Скоро появится на вашем балансе."
+          "claimedSub": "Скоро появится на вашем балансе.",
+          "dollarsOffTitle": "Это подарок в долларах",
+          "dollarsOffSub": "Отключите режим «Только Bitcoin» в настройках, чтобы включить доллары, и откройте этот подарок снова."
         }
       },
       "swapsPage": {
@@ -3491,7 +3501,7 @@
         "swapSlippageError": "\n\nУвеличьте допустимое проскальзывание или дождитесь лучших рыночных условий.",
         "swapLiquidityError": "\n\nПопробуйте обменять меньшую сумму или дождитесь большей ликвидности.",
         "fullSwapError": "Во время обмена произошла непредвиденная ошибка. Попробуйте снова.",
-        "checkSwapMessage": "High price impact",
+        "checkSwapMessage": "Сильное влияние на цену",
         "COMMENT": "DO NOT TRANSLATE 'High price impact' key above if used for matching logic",
         "swapConfimred": "Обмен успешен",
         "youSent": "Вы отправили",
@@ -3581,6 +3591,7 @@
       }
     },
     "accumulationAddresses": {
+      "legacyBadge": "Старый",
       "title": "Адреса накопления",
       "subtitle": "Автоматическая конвертация стейблкоинов в BTC или доллары",
       "navTitle": "Адреса",
@@ -3618,7 +3629,39 @@
         "selectAddress": "Выбрать адрес",
         "viewAll": "Показать все адреса",
         "selectAddressSub": "Адресов {{asset}} в сети {{chain}}: {{count}}.",
-        "created": "Создано {{date}}"
+        "created": "Создано {{date}}",
+        "minimum": "Минимальный депозит: {{amount}}. Меньшие депозиты удерживаются, пока не наберётся нужная сумма.",
+        "legacyNote": "Это более старый адрес. Он по-прежнему конвертирует депозиты, но у новых адресов есть история депозитов и возвраты.",
+        "refresh": "Обновить"
+      },
+      "deposits": {
+        "title": "Депозиты",
+        "empty": "Пока нет депозитов",
+        "loadError": "Не удалось загрузить депозиты. Попробуйте ещё раз.",
+        "loadMore": "Загрузить ещё",
+        "unsupportedToken": "Неподдерживаемый токен",
+        "requestRefund": "Запросить возврат",
+        "status": {
+          "converted": "Конвертировано",
+          "processing": "В обработке",
+          "held": "Удержан — не конвертирован",
+          "refund_requested": "Возврат запрошен",
+          "refunded": "Возвращено",
+          "needs_support": "Связаться с поддержкой"
+        }
+      },
+      "refund": {
+        "title": "Запросить возврат",
+        "body": "Введите адрес, который вы контролируете в сети {{chain}} и который может принимать {{asset}}. Сетевые комиссии вычитаются. Депозит будет отмечен как возвращённый только после отправки возврата.",
+        "placeholder": "Адрес для возврата",
+        "confirm": "Запросить возврат",
+        "requested": "Возврат запрошен. Он будет отмечен как возвращённый после отправки.",
+        "errors": {
+          "invalidAddress": "Это недействительный адрес для этой сети.",
+          "notAvailable": "Для этого депозита возврат недоступен.",
+          "support": "Для этого возврата требуется помощь поддержки.",
+          "tryAgain": "Не удалось запросить возврат. Попробуйте ещё раз."
+        }
       },
       "create": {
         "pickAsset": "Выберите валюту платежа",
@@ -3628,7 +3671,6 @@
         "alreadyExists": "У вас уже есть адрес для этой комбинации",
         "convertDesc": "Ваш {{asset}} в сети {{chain}} будет конвертирован в {{receiveCurrency}}",
         "createNewAddress": "Создать новый адрес",
-        "limitReached": "Вы достигли максимального количества адресов для этого варианта.",
         "pickChainSub": "Откуда поступят деньги?",
         "pickDestinationSub": "{{asset}} в сети {{chain}} конвертируется в…",
         "arrivesIn": "Поступит на ваш баланс в {{currency}}"
@@ -3641,6 +3683,8 @@
       },
       "errors": {
         "createFailed": "Не удалось создать адрес. Попробуйте снова.",
+        "routeUnavailable": "Этот маршрут сейчас недоступен. Попробуйте другую сеть или повторите позже.",
+        "paused": "Этот адрес приостановлен и сейчас не конвертирует депозиты.",
         "deleteFailed": "Не удалось удалить адрес. Попробуйте снова."
       }
     },
@@ -4121,6 +4165,8 @@
     "transactions": "Транзакции",
     "numberOfTxs_one": "{{count}} транзакция",
     "numberOfTxs_other": "{{count}} транзакций",
+    "numberOfTxs_few": "{{count}} транзакции",
+    "numberOfTxs_many": "{{count}} транзакций",
     "remaining": "Осталось",
     "overBy": "Превышено на",
     "preview": {

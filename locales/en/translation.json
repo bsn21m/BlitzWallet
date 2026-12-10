@@ -2180,7 +2180,11 @@
       "title": "Wallet info",
       "sparkAddress": "Spark address",
       "pubKey": "Public key",
-      "copyA11y": "Copy {{label}}"
+      "copyA11y": "Copy {{label}}",
+      "walletMode": "Wallet mode",
+      "walletModeTitle": "Bitcoin only",
+      "walletModeSub": "Show only Bitcoin features. Hide tokens and USD throughout the app.",
+      "bitcoinOnlyWarning": "Turning on Bitcoin only mode hides any dollar or token balances you hold. Your funds stay safe, but you won't see them until you turn this off."
     },
     "sparkLrc20": {
       "balanceError": "Your current wallet balance is {{balance}}. Blitz adds a {{fee}} fee to all BTKN payments. Make sure you have some Bitcoin in your wallet to send tokens.",
@@ -3242,7 +3246,7 @@
         "balance": "Balance",
         "maxSupply": "Max Supply",
         "tokenTicker": "Token Ticker",
-        "tokenPubKey": "Token Public Key",
+        "tokenPubKey": "Token ID",
         "tokenInfo": "View Token Info"
       },
       "giftPages": {
@@ -3421,7 +3425,9 @@
           "stayInApp": "Please stay in the app.",
           "claimedTitle": "Gift claimed",
           "reclaimedTitle": "Gift reclaimed",
-          "claimedSub": "It will show in your balance shortly."
+          "claimedSub": "It will show in your balance shortly.",
+          "dollarsOffTitle": "This is a dollar gift",
+          "dollarsOffSub": "Turn off Bitcoin only mode in Settings to enable dollars, then open this gift again."
         }
       },
       "swapsPage": {
@@ -3537,6 +3543,7 @@
       }
     },
     "accumulationAddresses": {
+      "legacyBadge": "Legacy",
       "title": "Accumulation addresses",
       "subtitle": "Auto-convert stablecoins to BTC or Dollars",
       "navTitle": "Addresses",
@@ -3574,7 +3581,39 @@
         "selectAddress": "Select address",
         "viewAll": "View All Addresses",
         "selectAddressSub": "You have {{count}} {{asset}} addresses on {{chain}}.",
-        "created": "Created {{date}}"
+        "created": "Created {{date}}",
+        "minimum": "Minimum deposit: {{amount}}. Smaller deposits are held until enough arrives.",
+        "legacyNote": "This is an older address. It still converts deposits, but newer addresses show deposit history and support refunds.",
+        "refresh": "Refresh"
+      },
+      "deposits": {
+        "title": "Deposits",
+        "empty": "No deposits yet",
+        "loadError": "Couldn't load deposits. Please try again.",
+        "loadMore": "Load more",
+        "unsupportedToken": "Unsupported token",
+        "requestRefund": "Request refund",
+        "status": {
+          "converted": "Converted",
+          "processing": "Processing",
+          "held": "Held — not converted",
+          "refund_requested": "Refund requested",
+          "refunded": "Refunded",
+          "needs_support": "Contact support"
+        }
+      },
+      "refund": {
+        "title": "Request a refund",
+        "body": "Enter an address you control on {{chain}} that can receive {{asset}}. Network fees are deducted. The deposit shows as refunded only after the refund is sent.",
+        "placeholder": "Refund address",
+        "confirm": "Request refund",
+        "requested": "Refund requested. It will show as refunded once it's sent.",
+        "errors": {
+          "invalidAddress": "That isn't a valid address for this chain.",
+          "notAvailable": "A refund isn't available for this deposit.",
+          "support": "This refund needs help from support.",
+          "tryAgain": "Couldn't request the refund. Please try again."
+        }
       },
       "create": {
         "pickAsset": "Select Payment Currency",
@@ -3584,7 +3623,6 @@
         "alreadyExists": "You already have an address for this combination",
         "convertDesc": "Your {{asset}} on {{chain}} will be converted into {{receiveCurrency}}.",
         "createNewAddress": "Create New Address",
-        "limitReached": "You've reached the maximum number of addresses for this option.",
         "pickChainSub": "Where will the money come from?",
         "pickDestinationSub": "{{asset}} on {{chain}} converts into…",
         "arrivesIn": "Arrives in your {{currency}} balance"
@@ -3597,6 +3635,8 @@
       },
       "errors": {
         "createFailed": "Failed to create address. Please try again.",
+        "routeUnavailable": "This route isn't available right now. Try another chain or try again later.",
+        "paused": "This address is paused and isn't converting deposits right now.",
         "deleteFailed": "Failed to delete address. Please try again."
       }
     },

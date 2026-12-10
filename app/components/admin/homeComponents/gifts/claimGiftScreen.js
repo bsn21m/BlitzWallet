@@ -47,9 +47,15 @@ import {
   deriveGiftRestoreKey,
   deriveSparkGiftMnemonic,
 } from '../../../../functions/gift/deriveGiftWallet';
-import { dollarsToSats } from '../../../../functions/spark/flashnet';
+import {
+  dollarsToMicros,
+  microsToDollars,
+  microsToSats,
+} from '../../../../functions/spark/flashnet';
 import { useFlashnet } from '../../../../../context-store/flashnetContext';
 import Spinner from '../../../../functions/CustomElements/redesign/Spinner';
+import EmptyState from '../../../../functions/CustomElements/redesign/EmptyState';
+import { formatSats, formatUsd } from '../../../../functions/displayAmount';
 
 export default function ClaimGiftScreen({
   url,
@@ -213,7 +219,7 @@ export default function ClaimGiftScreen({
 
         const bitcoinCheck = bitcoinBalance >= expectedAmount * 0.97;
         const dollarCheck =
-          dollarBalance >= expectedAmount * Math.pow(10, 6) * 0.97;
+          dollarBalance >= dollarsToMicros(expectedAmount) * 0.97;
 
         return denomination === 'BTC' ? bitcoinCheck : dollarCheck;
       };
@@ -277,7 +283,7 @@ export default function ClaimGiftScreen({
       const dollarBalance = walletBalance?.didWork
         ? Number(walletBalance?.tokensObj?.[USDB_TOKEN_ID]?.balance) || 0
         : 0;
-      const dollarGiftAmount = giftAmount * Math.pow(10, 6);
+      const dollarGiftAmount = dollarsToMicros(giftAmount);
 
       const estimateBtcFee = async amount => {
         // An empty gift must still reach the reclaim branch below.
@@ -390,7 +396,7 @@ export default function ClaimGiftScreen({
       const formattedToken = paymentDenomination === 'USD' ? USDB_TOKEN_ID : '';
       const fee =
         paymentDenomination === 'USD'
-          ? dollarsToSats(fees / Math.pow(10, 6), poolInfoRef.currentPriceAInB)
+          ? microsToSats(fees, poolInfoRef.currentPriceAInB)
           : fees;
       let tx = {
         id: paymentDenomination === 'USD' ? data : data.id,
@@ -498,7 +504,10 @@ export default function ClaimGiftScreen({
       );
       if (expertMode) {
         setClaimedExpert({
-          amount: fromBalance === 'USD' ? sendingAmount / 1e6 : sendingAmount,
+          amount:
+            fromBalance === 'USD'
+              ? microsToDollars(sendingAmount)
+              : sendingAmount,
           denomination: fromBalance,
         });
       }
@@ -562,9 +571,14 @@ export default function ClaimGiftScreen({
     sparkInformation.identityPubKey && sparkInformation.didConnect;
   const hasDetails = !!Object.keys(giftDetails).length;
   const isReclaim = claimType === 'reclaim';
+  // Bitcoin only: a dollar gift would land in the hidden dollar balance.
+  const dollarsOff =
+    !expertMode && masterInfoObject.bitcoinOnlyMode && denomination === 'USD';
   const page =
     !isConnected || !hasDetails
       ? 'loading'
+      : dollarsOff
+      ? 'dollarsOff'
       : didClaim
       ? 'claimed'
       : isClaiming
@@ -582,17 +596,13 @@ export default function ClaimGiftScreen({
     return () => setDismissLocked?.(false);
   }, [isClaiming, setDismissLocked]);
 
+  // Dollar gifts in USD; bitcoin gifts in the user's display (shown, not
+  // masked, when balances are hidden: this is the amount being claimed).
   const amountProps = (amount, isUSD) => ({
-    amount,
-    fiatStats,
-    masterInfoObject: {
-      ...masterInfoObject,
-      userBalanceDenomination: isUSD
-        ? 'fiat'
-        : masterInfoObject.userBalanceDenomination,
-    },
-    forceCurrency: isUSD ? 'USD' : false,
-    convertAmount: !isUSD,
+    formatAmount: false,
+    amount: isUSD
+      ? formatUsd(amount, { masterInfoObject })
+      : formatSats(amount, { masterInfoObject, fiatStats }, { reveal: true }),
   });
 
   const giftAmountProps = amountProps(
@@ -666,6 +676,16 @@ export default function ClaimGiftScreen({
           actionFunction={handleClaim}
           size={'regular'}
         />
+      </AnimatedStep>
+
+      <AnimatedStep active={page === 'dollarsOff'} direction={1} fadeOnly>
+        <View style={styles.claiming}>
+          <EmptyState
+            icon={'Gift'}
+            title={t('screens.inAccount.giftPages.claimPage.dollarsOffTitle')}
+            sub={t('screens.inAccount.giftPages.claimPage.dollarsOffSub')}
+          />
+        </View>
       </AnimatedStep>
 
       <AnimatedStep active={page === 'claiming'} direction={1} fadeOnly>

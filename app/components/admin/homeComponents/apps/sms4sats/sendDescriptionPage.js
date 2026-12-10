@@ -16,16 +16,13 @@ import {
 } from '../../../../../constants';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { useKeysContext } from '../../../../../../context-store/keys';
 import { useGlobalContextProvider } from '../../../../../../context-store/context';
 import { useSparkWallet } from '../../../../../../context-store/sparkContext';
 import { useActiveCustodyAccount } from '../../../../../../context-store/activeAccount';
 import { useGlobalAppData } from '../../../../../../context-store/appData';
 import { useNodeContext } from '../../../../../../context-store/nodeContext';
-import { encriptMessage } from '../../../../../functions/messaging/encodingAndDecodingMessages';
 import sendStorePayment from '../../../../../functions/apps/payments';
-import { displayDenominationWithDust } from '../../../../../functions/displayCorrectDenomination';
-import { DustText } from '../../../../../functions/CustomElements/redesign/DustChevron';
+import { formatSats } from '../../../../../functions/displayAmount';
 import { keyboardNavigate } from '../../../../../functions/customNavigation';
 import { formatSmsPhoneNumber, SMS_SEND_MAX_LENGTH } from './utils';
 import useHandleBackPressNew from '../../../../../hooks/useHandleBackPressNew';
@@ -41,13 +38,11 @@ import { FADE_TOP } from '../../../../../functions/CustomElements/redesign/TopFa
 export default function SMSMessagingSendDescriptionPage(props) {
   const navigate = useNavigation();
   const { t } = useTranslation();
-  const { contactsPrivateKey, publicKey } = useKeysContext();
   const { masterInfoObject } = useGlobalContextProvider();
   const { sparkInformation } = useSparkWallet();
   const { currentWalletMnemoinc } = useActiveCustodyAccount();
   const { fiatStats } = useNodeContext();
-  const { decodedMessages, toggleGlobalAppDataInformation } =
-    useGlobalAppData();
+  const { decodedMessages, saveMessagesApp } = useGlobalAppData();
   const contentWidth = useContentWidth();
   const [description, setDescription] = useState(
     props.route?.params?.description || '',
@@ -62,22 +57,6 @@ export default function SMSMessagingSendDescriptionPage(props) {
 
   const normalizedPhoneNumber =
     props.route?.params?.normalizedPhoneNumber || '';
-
-  const saveMessagesToDB = useCallback(
-    async messageObject => {
-      const encryptedMessages = encriptMessage(
-        contactsPrivateKey,
-        publicKey,
-        JSON.stringify(messageObject),
-      );
-
-      await toggleGlobalAppDataInformation(
-        { messagesApp: encryptedMessages },
-        true,
-      );
-    },
-    [contactsPrivateKey, publicKey, toggleGlobalAppDataInformation],
-  );
 
   // Called by the confirm sheet with the order it created and priced.
   const sendTextMessage = useCallback(
@@ -116,7 +95,7 @@ export default function SMSMessagingSendDescriptionPage(props) {
           throw new Error(paymentResponse.reason);
         }
 
-        await saveMessagesToDB(savedMessages);
+        await saveMessagesApp(savedMessages);
         setSentTotal(invoiceInformation.amountSat + fee);
         setIsSending(false);
         setIsConfirmed(true);
@@ -137,7 +116,7 @@ export default function SMSMessagingSendDescriptionPage(props) {
       normalizedPhoneNumber,
       sparkInformation,
       t,
-      saveMessagesToDB,
+      saveMessagesApp,
     ],
   );
 
@@ -180,14 +159,11 @@ export default function SMSMessagingSendDescriptionPage(props) {
   if (isConfirmed) {
     const done = () =>
       navigate.popTo('AppStorePageIndex', { page: 'sms4sats' });
-    const sentAmount = displayDenominationWithDust({
-      amount: sentTotal,
-      masterInfoObject: {
-        ...masterInfoObject,
-        userBalanceDenomination: 'sats',
-      },
-      fiatStats,
-    });
+    const sentAmount = formatSats(
+      sentTotal,
+      { masterInfoObject, fiatStats },
+      { as: 'sats' },
+    );
     return (
       <GlobalThemeView useStandardWidth={true}>
         <View style={[styles.container, { width: contentWidth }]}>
@@ -198,15 +174,13 @@ export default function SMSMessagingSendDescriptionPage(props) {
               styles={styles.confirmTitle}
               content={t('apps.sms4sats.sendPage.confirmedMessage')}
             />
-            <DustText
+            <ThemeText
               styles={styles.confirmSub}
               variant={'hint'}
-              text={t('apps.sms4sats.sendPage.confirmedSubtitle', {
+              content={t('apps.sms4sats.sendPage.confirmedSubtitle', {
                 phone: formatSmsPhoneNumber(normalizedPhoneNumber),
-                amount: sentAmount.text,
+                amount: sentAmount,
               })}
-              amount={sentAmount.text}
-              isDust={sentAmount.isDust}
             />
           </View>
           <CustomButton

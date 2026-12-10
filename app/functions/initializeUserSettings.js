@@ -5,7 +5,6 @@ import {
   getDateXDaysAgo,
 } from './rotateAddressDateChecker';
 import {
-  MIN_CHANNEL_OPEN_FEE,
   NWC_IDENTITY_PUB_KEY,
   QUICK_PAY_STORAGE_KEY,
   SPEND_AND_REPLACE_STORAGE_KEY,
@@ -85,18 +84,13 @@ export default async function initializeUserSettingsFromHistory({
     }
 
     let {
-      storedUserTxPereferance,
       enabledSlidingCamera,
-      userFaceIDPereferance,
-      fiatCurrenciesList,
-      failedTransactions,
       satDisplay,
       enabledEcash,
       hideUnknownContacts,
       useTrampoline,
       fastPaySettings,
       crashReportingSettings,
-      enabledDeveloperSupport,
       didViewNWCMessage,
       userSelectedLanguage,
       nwc_identity_pub_key,
@@ -111,6 +105,7 @@ export default async function initializeUserSettingsFromHistory({
       bitrefillEmail,
       spendAndReplace,
       hideSmallPaymentsHomepage,
+      bitcoinOnlyMode,
     } = localStoredData;
 
     if (blitzStoredData === null) throw Error('Failed to retrive');
@@ -193,22 +188,9 @@ export default async function initializeUserSettingsFromHistory({
       },
     };
 
-    const liquidSwaps = blitzStoredData.liquidSwaps || [];
-
-    const chatGPT = blitzStoredData.chatGPT || {
-      conversation: [],
-      credits: 0,
-    };
-    const liquidWalletSettings = blitzStoredData.liquidWalletSettings || {
-      autoChannelRebalance: true,
-      autoChannelRebalancePercantage: 90,
-      regulateChannelOpen: true,
-      regulatedChannelOpenSize: MIN_CHANNEL_OPEN_FEE, //sats
-      maxChannelOpenFee: 5000, //sats
-      isLightningEnabled: false, //dissabled by deafult
-      minAutoSwapAmount: 10000, //sats
-    };
-    let ecashWalletSettings = blitzStoredData.ecashWalletSettings;
+    // Pre-appData accounts kept chatGPT at the top level; passed through so its
+    // conversation still gets imported into local storage.
+    const chatGPT = blitzStoredData.chatGPT || { credits: 0 };
     // let lrc20Settings = blitzStoredData.lrc20Settings;
 
     // const eCashInformation =
@@ -221,11 +203,6 @@ export default async function initializeUserSettingsFromHistory({
     //     //   isCurrentMint: null,
     //     // },
     //   ];
-    const messagesApp = blitzStoredData.messagesApp || {
-      sent: [],
-      received: [],
-    };
-    const VPNplans = blitzStoredData.VPNplans || [];
 
     const posSettings = blitzStoredData.posSettings || {
       storeName: contacts.myProfile.uniqueName,
@@ -235,11 +212,9 @@ export default async function initializeUserSettingsFromHistory({
       receiveAddress: null,
     };
 
-    const appData = blitzStoredData.appData || {
-      VPNplans: VPNplans,
-      chatGPT: chatGPT,
-      messagesApp: messagesApp,
-    };
+    // Only chatGPT.credits lives remotely now; the rest of appData is
+    // device-local SQLite (see context-store/appData.js).
+    const appData = blitzStoredData.appData || { chatGPT };
 
     const offlineReceiveAddresses = blitzStoredData.offlineReceiveAddresses || {
       lastUpdated: new Date().getTime(),
@@ -253,17 +228,6 @@ export default async function initializeUserSettingsFromHistory({
     const lnurlReceiveCurrency = blitzStoredData.lnurlReceiveCurrency || 'btc';
 
     // let lnurlPubKey = blitzStoredData.lnurlPubKey;
-
-    //added here for legecy people
-    liquidWalletSettings.regulatedChannelOpenSize =
-      liquidWalletSettings.regulatedChannelOpenSize < MIN_CHANNEL_OPEN_FEE
-        ? MIN_CHANNEL_OPEN_FEE
-        : liquidWalletSettings.regulatedChannelOpenSize;
-
-    if (isNaN(liquidWalletSettings?.maxChannelOpenFee)) {
-      liquidWalletSettings.maxChannelOpenFee = 5000;
-      needsToUpdate = true;
-    }
 
     if (!contacts.myProfile?.uniqueNameLower) {
       contacts.myProfile.uniqueNameLower =
@@ -287,14 +251,6 @@ export default async function initializeUserSettingsFromHistory({
       needsToUpdate = true;
     }
 
-    if (liquidWalletSettings.isLightningEnabled === undefined) {
-      liquidWalletSettings.isLightningEnabled = true;
-      needsToUpdate = true;
-    }
-    if (liquidWalletSettings.minAutoSwapAmount === undefined) {
-      liquidWalletSettings.minAutoSwapAmount = 10000;
-      needsToUpdate = true;
-    }
     if (contacts.myProfile.didEditProfile === undefined) {
       contacts.myProfile.didEditProfile = true;
       needsToUpdate = true;
@@ -309,13 +265,6 @@ export default async function initializeUserSettingsFromHistory({
     }
     if (enabledGiftCards === undefined) {
       enabledGiftCards = true;
-      needsToUpdate = true;
-    }
-    if (!ecashWalletSettings) {
-      ecashWalletSettings = {
-        maxReceiveAmountSat: 10_000,
-        maxEcashBalance: 25_000,
-      };
       needsToUpdate = true;
     }
     if (pushNotifications.isEnabled === undefined) {
@@ -422,18 +371,11 @@ export default async function initializeUserSettingsFromHistory({
     //   tempObject['exploreData'] = pastExploreData.data;
     // }
 
-    tempObject['homepageTxPreferance'] = storedUserTxPereferance;
     tempObject['userBalanceDenomination'] = userBalanceDenomination;
     tempObject['userSelectedLanguage'] = selectedLanguage;
-    tempObject['fiatCurrenciesList'] = fiatCurrenciesList;
     tempObject['fiatCurrency'] = fiatCurrency;
-    tempObject['userFaceIDPereferance'] = userFaceIDPereferance;
-    tempObject['liquidSwaps'] = liquidSwaps;
-    tempObject['failedTransactions'] = failedTransactions;
     tempObject['satDisplay'] = satDisplay;
     tempObject['uuid'] = publicKey;
-    tempObject['liquidWalletSettings'] = liquidWalletSettings;
-    tempObject['ecashWalletSettings'] = ecashWalletSettings;
     tempObject['enabledSlidingCamera'] = enabledSlidingCamera;
     tempObject['posSettings'] = posSettings;
     tempObject['enabledEcash'] = enabledEcash;
@@ -471,6 +413,7 @@ export default async function initializeUserSettingsFromHistory({
     tempObject['bitrefillEmail'] = bitrefillEmail;
     tempObject[SPEND_AND_REPLACE_STORAGE_KEY] = spendAndReplace;
     tempObject['hideSmallPaymentsHomepage'] = hideSmallPaymentsHomepage;
+    tempObject['bitcoinOnlyMode'] = bitcoinOnlyMode;
 
     // store in contacts context
     tempObject['contacts'] = contacts;
@@ -480,10 +423,13 @@ export default async function initializeUserSettingsFromHistory({
     // tempObject['eCashInformation'] = eCashInformation;
 
     // store in app context
-    tempObject['appData'] = appData;
+    // Echo only credits: echoing the snapshot would re-add the legacy appData
+    // fields the provider deletes after moving them to local storage.
+    tempObject['appData'] = {
+      chatGPT: { credits: appData.chatGPT?.credits || 0 },
+    };
     tempObject[QUICK_PAY_STORAGE_KEY] = fastPaySettings;
     tempObject['crashReportingSettings'] = crashReportingSettings;
-    tempObject['enabledDeveloperSupport'] = enabledDeveloperSupport;
     tempObject['didViewNWCMessage'] = didViewNWCMessage;
     tempObject[NWC_IDENTITY_PUB_KEY] = nwc_identity_pub_key;
     tempObject['accountsLnurl'] = blitzStoredData.accountsLnurl || {};
@@ -501,6 +447,7 @@ export default async function initializeUserSettingsFromHistory({
         'nextChildDerivationIndex',
         'isChildAccount',
         'spendingLimit',
+        'accumulationAddresses',
       ].forEach(key => delete dbPayload[key]);
       // Deliberately not awaited. tempObject is already fully built in memory, so
       // this is pure persistence — and a firestore write promise only settles on

@@ -54,20 +54,16 @@ import {
 import { bulkUpdateSparkTransactions } from '../../../../functions/spark/transactions';
 import {
   calculateFlashnetAmountIn,
-  dollarsToSats,
+  dollarsToMicros,
+  microsToSats,
 } from '../../../../functions/spark/flashnet';
 import useCurrencyDisplay from '../../../../hooks/useCurrencyDisplay';
 import useAmountInputConversion from '../../../../hooks/useAmountInputConversion';
 import useDisplayCurrencyController from '../../../../hooks/useDisplayCurrencyController';
-import displayCorrectDenomination from '../../../../functions/displayCorrectDenomination';
-import {
-  formatAmountText,
-  formatConvertedText,
-  formatFeeText,
-} from './functions/formatSendText';
+import { formatSats, formatToken } from '../../../../functions/displayAmount';
+import { formatAmountText, formatFeeText } from './functions/formatSendText';
 import { formatStablecoinAmount } from '../../../../functions/sendBitcoin';
 import { SliderProgressAnimation } from '../../../../functions/CustomElements/sendPaymentAnimation';
-import { formatBalanceAmount } from '../../../../functions';
 import { useBudgetWarning } from '../../../../hooks/useBudgetWarning';
 import {
   getDefaultDisplayCurrency,
@@ -152,8 +148,9 @@ export default function StablecoinSendScreen() {
   balanceRef.current.bitcoin = bitcoinBalance;
   balanceRef.current.dollarToken = dollarBalanceToken;
 
-  const sourceMethod =
-    selectedPaymentMethod || preSelectedPaymentMethod || 'BTC';
+  const sourceMethod = masterInfoObject.bitcoinOnlyMode
+    ? 'BTC'
+    : selectedPaymentMethod || preSelectedPaymentMethod || 'BTC';
   const initialDisplayCurrency = useMemo(
     () =>
       // A URI amount is in stablecoin (dollar) units, so it is entered as USD.
@@ -266,7 +263,7 @@ export default function StablecoinSendScreen() {
         const maxBalance =
           sourceMethod === 'BTC'
             ? balanceRef.current.bitcoin
-            : balanceRef.current.dollarToken * Math.pow(10, 6);
+            : dollarsToMicros(balanceRef.current.dollarToken);
         const isUsingMax = maxBalance > 0 && sats >= maxBalance * 0.98;
 
         // ── stale-response guard ──────────────────────────────────────────────
@@ -312,10 +309,7 @@ export default function StablecoinSendScreen() {
         const formattedFee =
           sourceMethod === 'BTC'
             ? result.fee
-            : dollarsToSats(
-                result?.fee / Math.pow(10, 6),
-                poolInfoRef.currentPriceAInB,
-              );
+            : microsToSats(result?.fee, poolInfoRef.currentPriceAInB);
         setQuote({ ...result, fee: formattedFee, expiresAt });
         startCountdown(expiresAt);
       } catch (err) {
@@ -348,7 +342,8 @@ export default function StablecoinSendScreen() {
       const exceedsBalance =
         sourceMethod === 'BTC'
           ? convertedSendAmount > balanceRef.current.bitcoin
-          : Number(rawInput) > Number(balanceRef.current.dollarToken);
+          : dollarsToMicros(rawInput) >
+            dollarsToMicros(balanceRef.current.dollarToken);
 
       // Stop quote fetch if we do not have an available balance
       if (exceedsBalance) {
@@ -369,7 +364,7 @@ export default function StablecoinSendScreen() {
         baseAmountIn:
           sourceMethod === 'BTC'
             ? exactSats ?? convertDisplayToSats(rawInput)
-            : rawInput * Math.pow(10, 6),
+            : dollarsToMicros(rawInput),
         isUsdAssetIn: sourceMethod === 'USD',
         dollarBalanceSat,
         maxBalance: bitcoinBalance,
@@ -679,14 +674,14 @@ export default function StablecoinSendScreen() {
   const isConfirmMode = screenMode === 'CONFIRM_PAYMENT';
   const Body = isConfirmMode ? View : CustomScrollView;
 
-  const receiveAmountContent = `${APPROXIMATE_SYMBOL}${formatBalanceAmount(
+  const receiveAmountContent = `${APPROXIMATE_SYMBOL}${formatToken(
     formatStablecoinAmount(
       quote?.estimatedOut || 0,
       2,
       chain === 'bsc' ? 18 : 6,
     ),
     false,
-    masterInfoObject,
+    { masterInfoObject, fiatStats },
   )} ${asset}`;
 
   useEffect(() => {
@@ -717,17 +712,16 @@ export default function StablecoinSendScreen() {
     isQuoteLoading ? 0 : quote?.fee || 0,
     displayDetails,
   );
-  const bitcoinAmountText = displayCorrectDenomination({
-    amount: quote?.amountIn || 0,
-    masterInfoObject: { ...masterInfoObject, userBalanceDenomination: 'sats' },
-    fiatStats,
-  });
-  const usdAmountText = formatConvertedText({
-    amount: quote?.amountIn || 0,
-    masterInfoObject: { ...masterInfoObject, userBalanceDenomination: 'fiat' },
-    forceCurrency: 'USD',
-    fiatStats: usdFiatStats,
-  });
+  const bitcoinAmountText = formatSats(
+    quote?.amountIn || 0,
+    { masterInfoObject, fiatStats },
+    { as: 'sats' },
+  );
+  const usdAmountText = formatSats(
+    quote?.amountIn || 0,
+    { masterInfoObject, fiatStats },
+    { as: 'fiat', currency: 'USD', rate: usdFiatStats },
+  );
   const currencyCode = normalizeDisplayCurrency(
     sourceMethod === 'USD' ? 'USD' : displayCurrency,
   );

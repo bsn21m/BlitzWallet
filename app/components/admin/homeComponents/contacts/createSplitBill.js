@@ -28,8 +28,7 @@ import {
   USDB_TOKEN_ID,
 } from '../../../../constants';
 import { HIDDEN_OPACITY } from '../../../../constants/theme';
-import displayCorrectDenomination from '../../../../functions/displayCorrectDenomination';
-import formatBalanceAmount from '../../../../functions/formatNumber';
+import { formatSats, formatUsd } from '../../../../functions/displayAmount';
 import TopBar, {
   TOPBAR_SIDE,
 } from '../../../../functions/CustomElements/redesign/TopBar';
@@ -104,7 +103,9 @@ export default function CreateSplitBill(props) {
 
   const isSend = paymentType === 'send';
   const [paymentCurrency, setPaymentCurrency] = useState(
-    routeCurrency === 'USD' ? 'USD' : 'BTC',
+    routeCurrency === 'USD' && !masterInfoObject.bitcoinOnlyMode
+      ? 'USD'
+      : 'BTC',
   );
   const isUSD = paymentCurrency === 'USD';
   const [memo, setMemo] = useState('');
@@ -199,33 +200,19 @@ export default function CreateSplitBill(props) {
     isUSD ? 'constants.dollars_upper' : 'constants.bitcoin_upper',
   );
   const formatUSD = useCallback(
-    cents =>
-      displayCorrectDenomination({
-        amount: formatBalanceAmount(
-          (cents / 100).toFixed(2),
-          false,
-          masterInfoObject,
-        ),
-        masterInfoObject: {
-          ...masterInfoObject,
-          userBalanceDenomination: 'fiat',
-        },
-        forceCurrency: 'USD',
-        convertAmount: false,
-        fiatStats,
-      }),
-    [masterInfoObject, fiatStats],
+    cents => formatUsd(cents / 100, { masterInfoObject }),
+    [masterInfoObject],
   );
   // A share in the unit the total is typed in.
   const formatShare = useCallback(
     value =>
       isUSD
         ? formatUSD(value)
-        : formatAmountText(convertSatsToDisplay(value), {
-            masterInfoObject,
-            primaryDisplay,
-            conversionFiatStats,
-          }),
+        : formatAmountText(
+            convertSatsToDisplay(value),
+            { masterInfoObject, primaryDisplay, conversionFiatStats },
+            value,
+          ),
     [
       isUSD,
       formatUSD,
@@ -240,14 +227,7 @@ export default function CreateSplitBill(props) {
     value =>
       isUSD
         ? formatUSD(value)
-        : displayCorrectDenomination({
-            amount: value,
-            masterInfoObject: {
-              ...masterInfoObject,
-              userBalanceDenomination: 'sats',
-            },
-            fiatStats,
-          }),
+        : formatSats(value, { masterInfoObject, fiatStats }, { as: 'sats' }),
     [isUSD, formatUSD, masterInfoObject, fiatStats],
   );
 

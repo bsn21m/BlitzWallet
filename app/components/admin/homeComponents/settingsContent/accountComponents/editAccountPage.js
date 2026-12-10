@@ -31,7 +31,7 @@ import {
   NWC_ACCOUNT_UUID,
   TYPE,
 } from '../../../../../constants';
-import { formatBalanceAmount } from '../../../../../functions';
+import { formatFiat, formatSats } from '../../../../../functions/displayAmount';
 import {
   disposeSparkWallet,
   getSparkIdentityPubKey,
@@ -71,7 +71,6 @@ import { useFlashnet } from '../../../../../../context-store/flashnetContext';
 import BalanceCard, {
   getAssetBalanceText,
 } from '../../homeLightning/balanceCard';
-import { isDollarDust } from '../../../../../functions/dollarBalance';
 
 // The NWC account page is never gated: its balance and Add / Withdraw must stay
 // reachable without push. The notifications gate lives on the connections page
@@ -268,7 +267,10 @@ export default function EditAccountPage(props) {
     ? sparkInformation?.tokens
     : accountBalance.tokensObj;
 
-  const dollarBalance = getUsdTokenDollars(tokensObj);
+  const btcOnly = !!masterInfoObject.bitcoinOnlyMode;
+  const dollarBalance = btcOnly
+    ? 0
+    : getUsdTokenDollars(tokensObj);
 
   // Withdrawals move BTC *or* USDB, so either balance unlocks the button.
   const hasWithdrawableBalance = !!btcBalance || !!dollarBalance;
@@ -476,25 +478,27 @@ export default function EditAccountPage(props) {
   const dollarSats = poolInfo?.currentPriceAInB
     ? dollarsToSats(dollarBalance, poolInfo.currentPriceAInB)
     : fiatToSats(dollarBalance, usdRate) ?? 0;
-  const heroTotalProps =
+  // Floored like the balance cards it sums (S-5).
+  const heroAmount =
     totalFiat == null
-      ? {
-          amount: Math.round(btcBalance + dollarSats),
-          masterInfoObject: {
-            ...masterInfoObject,
-            userBalanceDenomination: 'sats',
-          },
-        }
-      : {
-          amount: formatBalanceAmount(
-            totalFiat > 0 && totalFiat < 0.01 ? '0.01' : totalFiat.toFixed(2),
-            false,
-            masterInfoObject,
-          ),
-          convertAmount: false,
-          isDust: totalFiat > 0 && totalFiat < 0.01,
-          masterInfoObject,
-        };
+      ? formatSats(
+          Math.round(btcBalance + dollarSats),
+          { masterInfoObject, fiatStats },
+          { as: 'sats' },
+        )
+      : formatFiat(
+          totalFiat,
+          masterInfoObject.fiatCurrency,
+          { masterInfoObject, fiatStats },
+          { floor: true },
+        );
+  const totalLabel = !btcOnly && (
+    <ThemeText
+      content={t('constants.total_balance')}
+      variant={'hint'}
+      styles={styles.balanceLabel}
+    />
+  );
 
   // While connecting, each card keeps its surface with icon, label and amount
   // as bars, like the skeleton list rows.
@@ -521,13 +525,11 @@ export default function EditAccountPage(props) {
       <BalanceCard
         isBitcoin={false}
         label={t('constants.dollars_upper')}
-        isDust={isDollarDust(dollarBalance)}
         amount={getAssetBalanceText({
           isBitcoin: false,
           amount: dollarBalance,
           masterInfoObject,
           fiatStats,
-          roundUpDust: true,
         })}
       />
       <BalanceCard
@@ -557,18 +559,16 @@ export default function EditAccountPage(props) {
               />
             </View>
           </View>
-          <ThemeText
-            content={t('constants.total_balance')}
-            variant={'hint'}
-            styles={styles.balanceLabel}
-          />
-          <View style={styles.hero}>
+          {totalLabel}
+          <View style={[styles.hero, btcOnly && styles.heroBtcOnly]}>
             <SkeletonBar width={176} height={46} borderRadius={14} />
           </View>
           {(isChild || custodyAccountsList?.length >= 2) && (
             <SkeletonButtons style={styles.buttonRow} />
           )}
-          {balanceCards}
+          {/* Bitcoin only: the hero is the bitcoin balance; no asset cards,
+            just the cards' spacing. */}
+          {btcOnly ? <View style={styles.btcOnlySpacer} /> : balanceCards}
           {[detailRows, manageRows].map(
             (rows, index) =>
               !!rows.length && (
@@ -689,19 +689,15 @@ export default function EditAccountPage(props) {
             </TouchableOpacity>
           </View>
 
-          <ThemeText
-            content={t('constants.total_balance')}
-            variant={'hint'}
-            styles={styles.balanceLabel}
-          />
-          <View style={styles.hero}>
+          {totalLabel}
+          <View style={[styles.hero, btcOnly && styles.heroBtcOnly]}>
             {isConnecting ? (
               <SkeletonBar width={176} height={46} borderRadius={14} />
             ) : (
               <AmountHero
                 amountSize={AMOUNT_HERO_SIZE.primary}
-                fiatStats={fiatStats}
-                {...heroTotalProps}
+                amount={heroAmount}
+                formatAmount={false}
               />
             )}
           </View>
@@ -735,7 +731,9 @@ export default function EditAccountPage(props) {
             </AdaptiveButtonRow>
           )}
 
-          {balanceCards}
+          {/* Bitcoin only: the hero is the bitcoin balance; no asset cards,
+            just the cards' spacing. */}
+          {btcOnly ? <View style={styles.btcOnlySpacer} /> : balanceCards}
 
           {/* Details (identity) then Manage (actions) — same grouping for every
             account type, rows filtered per type via detailRows / manageRows. */}
@@ -803,6 +801,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // No "Total balance" label above, so the hero keeps that label's space.
+  heroBtcOnly: { marginTop: 20 },
+  btcOnlySpacer: { height: 20 },
   metricsRow: {
     flexDirection: 'row',
     gap: 12,

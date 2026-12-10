@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { APPROXIMATE_SYMBOL, USDB_TOKEN_ID } from '../../../../constants';
 import displayCorrectDenomination from '../../../../functions/displayCorrectDenomination';
+import formatBalanceAmount from '../../../../functions/formatNumber';
 import {
   isSendingPayingEventEmiiter,
   SENDING_PAYMENT_EVENT_NAME,
@@ -20,6 +21,9 @@ import {
   getUserSwapHistory,
   satsToDollars,
   dollarsToSats,
+  dollarsToMicros,
+  microsToDollars,
+  microsToSats,
   INTEGRATOR_FEE,
 } from '../../../../functions/spark/flashnet';
 import { useActiveCustodyAccount } from '../../../../../context-store/activeAccount';
@@ -27,9 +31,11 @@ import useDebounce from '../../../../hooks/useDebounce';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { bulkUpdateSparkTransactions } from '../../../../functions/spark/transactions';
-import formatDollarBalance, {
-  isDollarDust,
-} from '../../../../functions/dollarBalance';
+import {
+  formatFiat,
+  formatSats,
+  formatUsd,
+} from '../../../../functions/displayAmount';
 import customUUID from '../../../../functions/customUUID';
 import { useFlashnet } from '../../../../../context-store/flashnetContext';
 import { useUserBalanceContext } from '../../../../../context-store/userBalanceContext';
@@ -170,27 +176,17 @@ export default function SwapFlowHalfModal({
   useHandleBackPressNew(handleBackPressAndroid);
 
   // Derived state
-  const tokenInformation = sparkInformation?.tokens?.[USDB_TOKEN_ID];
   const btcBalance = sparkInformation?.balance || 0;
+  const displayCtx = { masterInfoObject, fiatStats };
   const displayBalance =
     fromAsset === 'BTC'
-      ? displayCorrectDenomination({
-          amount: btcBalance,
-          masterInfoObject: {
-            ...masterInfoObject,
-            userBalanceDenomination: 'sats',
-          },
-          fiatStats,
-        })
-      : formatDollarBalance({
-          amount: dollarBalanceToken,
-          masterInfoObject,
-          fiatStats,
-        });
+      ? formatSats(btcBalance, displayCtx, { as: 'sats' })
+      : formatUsd(dollarBalanceToken, displayCtx);
 
   const hasEnoughBalance =
     (fromAsset === 'BTC' && Number(fromAmount) <= Number(bitcoinBalance)) ||
-    (fromAsset === 'USD' && Number(fromAmount) <= Number(dollarBalanceToken));
+    (fromAsset === 'USD' &&
+      dollarsToMicros(fromAmount) <= dollarsToMicros(dollarBalanceToken));
 
   const canProceed =
     !fromAmount ||
@@ -312,7 +308,6 @@ export default function SwapFlowHalfModal({
 
     try {
       const isBtcToUsdb = fromAsset === 'BTC';
-      const decimals = tokenInformation?.tokenMetadata?.decimals || 6;
       const isForwardDirection = direction === 'from';
 
       let amountInSmallestUnits;
@@ -322,12 +317,12 @@ export default function SwapFlowHalfModal({
       if (isForwardDirection) {
         amountInSmallestUnits = isBtcToUsdb
           ? Math.floor(parseFloat(amount))
-          : Math.floor(parseFloat(amount) * Math.pow(10, decimals));
+          : dollarsToMicros(amount);
         assetInAddress = isBtcToUsdb ? BTC_ASSET_ADDRESS : USD_ASSET_ADDRESS;
         assetOutAddress = isBtcToUsdb ? USD_ASSET_ADDRESS : BTC_ASSET_ADDRESS;
       } else {
         amountInSmallestUnits = isBtcToUsdb
-          ? Math.floor(parseFloat(amount) * Math.pow(10, decimals))
+          ? dollarsToMicros(amount)
           : Math.floor(parseFloat(amount));
         assetInAddress = isBtcToUsdb ? USD_ASSET_ADDRESS : BTC_ASSET_ADDRESS;
         assetOutAddress = isBtcToUsdb ? BTC_ASSET_ADDRESS : USD_ASSET_ADDRESS;
@@ -352,19 +347,13 @@ export default function SwapFlowHalfModal({
         let outputAmount;
         if (isForwardDirection) {
           outputAmount = isBtcToUsdb
-            ? (
-                parseFloat(result.simulation.expectedOutput) /
-                Math.pow(10, decimals)
-              ).toFixed(2)
+            ? microsToDollars(result.simulation.expectedOutput).toFixed(2)
             : parseFloat(result.simulation.expectedOutput).toFixed(0);
           setToAmount(outputAmount);
         } else {
           outputAmount = isBtcToUsdb
             ? parseFloat(result.simulation.expectedOutput).toFixed(0)
-            : (
-                parseFloat(result.simulation.expectedOutput) /
-                Math.pow(10, decimals)
-              ).toFixed(2);
+            : microsToDollars(result.simulation.expectedOutput).toFixed(2);
           setFromAmount(outputAmount);
         }
 
@@ -480,14 +469,11 @@ export default function SwapFlowHalfModal({
     if (fromAsset === 'BTC' && fromAmount < swapLimits.bitcoin) {
       navigate.navigate('ErrorScreen', {
         errorMessage: t('screens.inAccount.swapsPage.minBTCError', {
-          min: displayCorrectDenomination({
-            amount: swapLimits.bitcoin,
-            masterInfoObject: {
-              ...masterInfoObject,
-              userBalanceDenomination: 'sats',
-            },
-            fiatStats,
-          }),
+          min: formatSats(
+            swapLimits.bitcoin,
+            { masterInfoObject, fiatStats },
+            { as: 'sats' },
+          ),
         }),
       });
       return;
@@ -496,16 +482,7 @@ export default function SwapFlowHalfModal({
     if (fromAsset === 'USD' && fromAmount < swapLimits.usd) {
       navigate.navigate('ErrorScreen', {
         errorMessage: t('screens.inAccount.swapsPage.minUSDError', {
-          min: displayCorrectDenomination({
-            amount: swapLimits.usd,
-            masterInfoObject: {
-              ...masterInfoObject,
-              userBalanceDenomination: 'fiat',
-            },
-            fiatStats,
-            forceCurrency: 'USD',
-            convertAmount: false,
-          }),
+          min: formatUsd(swapLimits.usd, { masterInfoObject }),
         }),
       });
       return;
@@ -545,11 +522,9 @@ export default function SwapFlowHalfModal({
 
       try {
         const isBtcToUsdb = fromAsset === 'BTC';
-        const decimals = tokenInformation?.tokenMetadata?.decimals || 6;
-
         const amountInSmallestUnits = isBtcToUsdb
           ? Math.floor(parseFloat(fromAmount))
-          : Math.floor(parseFloat(fromAmount) * Math.pow(10, decimals));
+          : dollarsToMicros(fromAmount);
 
         const assetInAddress = isBtcToUsdb
           ? BTC_ASSET_ADDRESS
@@ -579,10 +554,7 @@ export default function SwapFlowHalfModal({
           setPriceImpact(parseFloat(result.simulation.priceImpact));
 
           const outputAmount = isBtcToUsdb
-            ? (
-                parseFloat(result.simulation.expectedOutput) /
-                Math.pow(10, decimals)
-              ).toFixed(2)
+            ? microsToDollars(result.simulation.expectedOutput).toFixed(2)
             : parseFloat(result.simulation.expectedOutput).toFixed(0);
 
           lastSimulatedAmount.current = fromAmount;
@@ -646,7 +618,8 @@ export default function SwapFlowHalfModal({
 
     const hasBalance =
       (fromAsset === 'BTC' && Number(fromAmount) <= Number(bitcoinBalance)) ||
-      (fromAsset === 'USD' && Number(fromAmount) <= Number(dollarBalanceToken));
+      (fromAsset === 'USD' &&
+        dollarsToMicros(fromAmount) <= dollarsToMicros(dollarBalanceToken));
     if (!hasBalance) {
       navigate.navigate('ErrorScreen', {
         errorMessage: t('screens.inAccount.swapsPage.insufficientBalance'),
@@ -663,11 +636,9 @@ export default function SwapFlowHalfModal({
 
     try {
       const isBtcToUsdb = fromAsset === 'BTC';
-      const decimals = tokenInformation?.tokenMetadata?.decimals || 6;
-
       const amountInSmallestUnits = isBtcToUsdb
         ? Math.floor(parseFloat(fromAmount))
-        : Math.floor(parseFloat(fromAmount) * Math.pow(10, decimals));
+        : dollarsToMicros(fromAmount);
 
       const result = isBtcToUsdb
         ? await swapBitcoinToToken(currentWalletMnemoinc, {
@@ -687,16 +658,10 @@ export default function SwapFlowHalfModal({
 
       if (result.didWork && result.swap) {
         const realReceivedAmount = isBtcToUsdb
-          ? dollarsToSats(
-              result.swap.amountOut / Math.pow(10, decimals),
-              result.swap.executionPrice,
-            )
+          ? microsToSats(result.swap.amountOut, result.swap.executionPrice)
           : parseFloat(result.swap.amountOut).toFixed(0);
         const realFeeAmount = Math.round(
-          dollarsToSats(
-            parseFloat(result.swap.feeAmount) / Math.pow(10, decimals),
-            result.swap.executionPrice,
-          ),
+          microsToSats(result.swap.feeAmount, result.swap.executionPrice),
         );
 
         setConfirmedSwap({ ...result.swap, realReceivedAmount, realFeeAmount });
@@ -861,16 +826,16 @@ export default function SwapFlowHalfModal({
 
   const reviewSwapFee = simulationResult
     ? isBtcToUsdbReview
-      ? Number(simulationResult.feePaidAssetIn / 1000000)
-      : dollarsToSats(
-          simulationResult.feePaidAssetIn / 1000000,
+      ? microsToDollars(simulationResult.feePaidAssetIn)
+      : microsToSats(
+          simulationResult.feePaidAssetIn,
           poolInfo?.currentPriceAInB,
         )
     : 0;
 
   const reviewLpFee =
     simulationResult && isBtcToUsdbReview
-      ? (simulationResult.expectedOutput * INTEGRATOR_FEE) / 1000000
+      ? microsToDollars(simulationResult.expectedOutput * INTEGRATOR_FEE)
       : 0;
 
   const reviewExchangeRate = poolInfo
@@ -882,7 +847,10 @@ export default function SwapFlowHalfModal({
             userBalanceDenomination: 'sats',
           },
         })} ${APPROXIMATE_SYMBOL} ${displayCorrectDenomination({
-          amount: Number(satsToDollars(1, poolInfo.currentPriceAInB)).toFixed(
+          amount: formatBalanceAmount(
+            Number(satsToDollars(1, poolInfo.currentPriceAInB)).toFixed(6),
+            false,
+            masterInfoObject,
             6,
           ),
           masterInfoObject: {
@@ -911,19 +879,16 @@ export default function SwapFlowHalfModal({
         })}`
     : '';
 
-  const reviewFormattedBitcoinPrice = displayCorrectDenomination({
-    amount: Number(swapUSDPriceDollars).toFixed(2),
-    masterInfoObject: {
-      ...masterInfoObject,
-      userBalanceDenomination: 'fiat',
-    },
-    forceCurrency: 'USD',
-    convertAmount: false,
+  const reviewFormattedBitcoinPrice = formatFiat(swapUSDPriceDollars, 'USD', {
+    masterInfoObject,
   });
 
   const reviewFormattedFee = displayCorrectDenomination({
-    amount: Number(reviewSwapFee + reviewLpFee).toFixed(
-      isBtcToUsdbReview ? 3 : 0,
+    amount: formatBalanceAmount(
+      Number(reviewSwapFee + reviewLpFee).toFixed(isBtcToUsdbReview ? 3 : 0),
+      false,
+      masterInfoObject,
+      3,
     ),
     masterInfoObject: {
       ...masterInfoObject,
@@ -978,7 +943,6 @@ export default function SwapFlowHalfModal({
       >
         <SwapAmount
           balanceLabel={displayBalance}
-          balanceDust={fromAsset === 'USD' && isDollarDust(dollarBalanceToken)}
           fromAsset={fromAsset}
           toAsset={toAsset}
           fromAmount={fromAmount}

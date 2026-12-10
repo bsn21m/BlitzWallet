@@ -5,7 +5,9 @@ import { useSparkWallet } from '../../../../../context-store/sparkContext';
 import { useGlobalContextProvider } from '../../../../../context-store/context';
 import { useTheme } from '../../../../../context-store/theme';
 import formatTokensNumber from '../../../../functions/lrc20/formatTokensBalance';
-import { copyToClipboard, formatBalanceAmount } from '../../../../functions';
+import { copyToClipboard } from '../../../../functions';
+import { formatToken } from '../../../../functions/displayAmount';
+import { useNodeContext } from '../../../../../context-store/nodeContext';
 import { useToast } from '../../../../../context-store/toastManager';
 import {
   FONT,
@@ -19,7 +21,6 @@ import IconButton from '../../../../functions/CustomElements/redesign/IconButton
 import TextButton from '../../../../functions/CustomElements/redesign/TextButton';
 import { middleEllipsis } from '../../../../functions/CustomElements/redesign/KeyValueRow';
 import { getTokenIcon } from '../../../../functions/lrc20/utils';
-import { convertToBech32m } from '../../../../functions/lrc20/bech32';
 import openWebBrowser from '../../../../functions/openWebBrowser';
 import { useNavigation } from '@react-navigation/native';
 
@@ -40,11 +41,18 @@ export default function ViewAllTokensHalfModal({ token, setContentHeight }) {
   const { tokensImageCache } = useSparkWallet();
   const { tokens } = useTheme();
   const { masterInfoObject } = useGlobalContextProvider();
+  const { fiatStats } = useNodeContext();
+  const ctx = { masterInfoObject, fiatStats };
   const { t } = useTranslation();
   const { showToast } = useToast();
   const navigate = useNavigation();
   const metadata = token[1]?.tokenMetadata;
-  const publicKey = metadata?.tokenPublicKey;
+  const tokenBalance = formatTokensNumber(
+    token[1]?.balance,
+    metadata?.decimals,
+  );
+  const maxSupply = formatTokensNumber(metadata?.maxSupply, metadata?.decimals);
+  const tokenId = metadata?.tokenIdentifier;
 
   return (
     <View
@@ -69,11 +77,9 @@ export default function ViewAllTokensHalfModal({ token, setContentHeight }) {
           value={
             masterInfoObject.userBalanceDenomination === 'hidden'
               ? HIDDEN_BALANCE_CLOSE
-              : `${formatBalanceAmount(
-                  formatTokensNumber(token[1]?.balance, metadata?.decimals),
-                  true,
-                  masterInfoObject,
-                )} ${metadata?.tokenTicker}`
+              : formatToken(tokenBalance, metadata?.tokenTicker, ctx, {
+                  compact: true,
+                })
           }
         />
         <DetailRow
@@ -81,11 +87,7 @@ export default function ViewAllTokensHalfModal({ token, setContentHeight }) {
           value={
             !metadata?.maxSupply
               ? INFINITY_SYMBOL
-              : formatBalanceAmount(
-                  formatTokensNumber(metadata?.maxSupply, metadata?.decimals),
-                  true,
-                  masterInfoObject,
-                )
+              : formatToken(maxSupply, false, ctx, { compact: true })
           }
         />
         <DetailRow
@@ -94,7 +96,7 @@ export default function ViewAllTokensHalfModal({ token, setContentHeight }) {
         />
         <ListRow
           title={t('screens.inAccount.lrc20TokenDataHalfModal.tokenPubKey')}
-          sub={middleEllipsis(publicKey, 6, 6)}
+          sub={middleEllipsis(tokenId, 6, 6)}
           titleStyle={{ ...styles.detail, color: tokens.muted }}
           subStyle={styles.key}
           minHeight={64}
@@ -104,7 +106,7 @@ export default function ViewAllTokensHalfModal({ token, setContentHeight }) {
               icon={'Copy'}
               iconSize={18}
               label={'constants.copy'}
-              onPress={() => copyToClipboard(publicKey, showToast)}
+              onPress={() => copyToClipboard(tokenId, showToast)}
             />
           }
         />
@@ -114,14 +116,9 @@ export default function ViewAllTokensHalfModal({ token, setContentHeight }) {
         text={t('screens.inAccount.lrc20TokenDataHalfModal.tokenInfo')}
         onPress={() => {
           try {
-            const tokenIdentifierHex = Buffer.from(
-              Object.values(metadata?.rawTokenIdentifier),
-            ).toString('hex');
             openWebBrowser({
               navigate,
-              link: `https://sparkscan.io/token/${convertToBech32m(
-                tokenIdentifierHex,
-              )}`,
+              link: `https://sparkscan.io/token/${metadata.tokenIdentifier}`,
             });
           } catch (err) {
             console.log(err, 'error in webview');
