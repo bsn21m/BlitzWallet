@@ -91,7 +91,8 @@ export async function fullRestoreSparkState(options) {
 // history silently on its first sync after a restart (no events), so this
 // paged listPayments pass is what makes that history visible. Newest first;
 // once a complete pass has happened, a page with nothing to write ends the run.
-// Returns the number of rows written (false on failure).
+// Returns the number of rows written (false on failure, including an initial
+// sync that could not reach Spark or rows that could not be saved).
 async function runFullRestoreSparkState({
   isSendingPayment,
   mnemonic,
@@ -105,7 +106,12 @@ async function runFullRestoreSparkState({
     // claims or sends cannot poison hadRows / newestRowAt.
     const marker = await getMigrationMarker(identityPubKey);
     // A timed-out sync still leaves the local Breez store readable.
-    if (isInitialRestore) await handle.sync(SYNC_TIMEOUT_MS);
+    const sync = isInitialRestore ? await handle.sync(SYNC_TIMEOUT_MS) : null;
+    const didSyncFail = !!(sync?.error || sync?.syncError);
+    // Until a sync has landed, the local store can be empty or partial: it must
+    // not count as the first full pass (that marker means "history is here").
+    const isStoreSynced =
+      !!handle.lastVerifiedAt?.() || (!!sync && !sync.timedOut && !didSyncFail);
 
     let lastWalk = marker.fullPassDone ? marker.fullWalk : null;
     let offset = 0;
@@ -113,6 +119,7 @@ async function runFullRestoreSparkState({
     let reachedEnd = false;
     let newestTs = 0;
     let newerSeen = 0;
+    let didWriteFail = false;
     for (;;) {
       const page = await handle.listPayments({ limit: PAGE_SIZE, offset });
       if (!page.length) {
@@ -129,6 +136,11 @@ async function runFullRestoreSparkState({
         skipOutgoing: isSendingPayment,
       });
       written += result.written;
+      // The database is failing, not a payment: stop here, the next pass retries.
+      if (result.records.length > result.written) {
+        didWriteFail = true;
+        break;
+      }
       offset += page.length;
       if (page.length < PAGE_SIZE) {
         reachedEnd = true;
@@ -141,20 +153,30 @@ async function runFullRestoreSparkState({
         });
         if (!surplus.length) {
           // Store size confirmed: record it so the next pass compares from here.
-          await markFullPassDone(identityPubKey, {
-            count: lastWalk.count + newerSeen,
-            newestTs,
-          });
+          if (!isSendingPayment) {
+            await markFullPassDone(identityPubKey, {
+              count: lastWalk.count + newerSeen,
+              newestTs,
+            });
+          }
           break;
         }
         lastWalk = null; // gap below: walk to the end
       }
       await new Promise(r => setTimeout(r, PAGE_PAUSE_MS));
     }
-    if (reachedEnd) {
+    // A pass that skipped sends is not full: later passes stop early once one
+    // is, and would never get back to them.
+    if (
+      reachedEnd &&
+      !isSendingPayment &&
+      (marker.fullPassDone || isStoreSynced)
+    ) {
       await markFullPassDone(identityPubKey, { count: offset, newestTs });
     }
-    return written;
+    return (didSyncFail || didWriteFail) && !marker.fullPassDone
+      ? false
+      : written;
   } catch (err) {
     console.log('full restore spark state error', err);
     return false;

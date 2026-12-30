@@ -8,7 +8,11 @@ jest.mock('../../../app/functions/handleEventEmitters', () => ({
 
 import {
   buildFilterQuery,
+  DELETE_LEADLESS_SWAP_GROUPS_SQL,
+  DELETE_TOKEN_ID_DUPLICATE_SQL,
+  MERGE_TOKEN_ID_DUPLICATE_SQL,
   SPARK_TRANSACTIONS_TABLE_NAME,
+  TOKEN_ID_DUPLICATES_SQL,
   SUPPRESSED_IDS_SQL,
   TX_LINKS_TABLE_NAME,
 } from '../../../app/functions/spark/transactions';
@@ -269,6 +273,121 @@ describe('tx_links', () => {
       'payDepositLeg',
       'pendLeg',
       'poolLeg',
+    ]);
+  });
+
+  it('drops only interrupted paySwap/giftSwap groups (no lead)', () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      `CREATE TABLE ${TX_LINKS_TABLE_NAME} (sparkID TEXT PRIMARY KEY, groupId TEXT, kind TEXT, role TEXT);`,
+    );
+    const link = db.prepare(
+      `INSERT INTO ${TX_LINKS_TABLE_NAME} VALUES (?, ?, ?, ?)`,
+    );
+    link.run('payIn', 'pay', 'paySwap', 'leg'); // interrupted -> dropped
+    link.run('payDep', 'pay', 'paySwap', 'leg'); // interrupted -> dropped
+    link.run('giftIn', 'gift', 'giftSwap', 'leg'); // interrupted -> dropped
+    link.run('okLead', 'ok', 'paySwap', 'lead'); // completed -> kept
+    link.run('okLeg', 'ok', 'paySwap', 'leg');
+    link.run('oldLeg', 'oldLeg', 'hidden', 'leg'); // hidden on purpose -> kept
+
+    db.exec(DELETE_LEADLESS_SWAP_GROUPS_SQL);
+
+    const ids = db
+      .prepare(`SELECT sparkID FROM ${TX_LINKS_TABLE_NAME}`)
+      .all()
+      .map(r => r.sparkID)
+      .sort();
+    expect(ids).toEqual(['okLead', 'okLeg', 'oldLeg']);
+  });
+
+  it('finds app-written "hash:vout" rows that duplicate a Breez bare-hash row', () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      `CREATE TABLE ${SPARK_TRANSACTIONS_TABLE_NAME} (sparkID TEXT, accountId TEXT, details TEXT);`,
+    );
+    const insert = db.prepare(
+      `INSERT INTO ${SPARK_TRANSACTIONS_TABLE_NAME} VALUES (?, ?, ?)`,
+    );
+    const row = (id, details, acc = ACC) =>
+      insert.run(id, acc, JSON.stringify(details));
+
+    // dup: Breez stored "h1" for payment "h1:0"; the app wrote "h1:0" itself.
+    row('h1', { breezPaymentId: 'h1:0' });
+    row('h1:0', { showSwapLabel: true });
+    // second output: ingest kept "h2:1" (its own breezPaymentId) -> not a dup
+    row('h2', { breezPaymentId: 'h2:0' });
+    row('h2:1', { breezPaymentId: 'h2:1' });
+    // app row whose bare row belongs to another payment output -> not a dup
+    row('h3', { breezPaymentId: 'h3:1' });
+    row('h3:0', { showSwapLabel: true });
+    // other account -> not a dup
+    row('h4', { breezPaymentId: 'h4:0' }, 'other');
+    row('h4:0', { showSwapLabel: true });
+
+    expect(db.prepare(TOKEN_ID_DUPLICATES_SQL).all()).toEqual([
+      { dupId: 'h1:0', bareId: 'h1', accountId: ACC },
+    ]);
+  });
+
+  it('merges a token id duplicate without touching the same hash in another account', () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      `CREATE TABLE ${SPARK_TRANSACTIONS_TABLE_NAME} (sparkID TEXT, accountId TEXT, details TEXT);`,
+    );
+    const insert = db.prepare(
+      `INSERT INTO ${SPARK_TRANSACTIONS_TABLE_NAME} VALUES (?, ?, ?)`,
+    );
+    const row = (id, acc, details) =>
+      insert.run(id, acc, JSON.stringify(details));
+    // Own-account transfer: both accounts hold the bare hash; MAIN also has
+    // an old app-written "hash:vout" copy.
+    row('h', 'SAVINGS', { direction: 'OUTGOING', breezPaymentId: 'h:1' });
+    row('h', 'MAIN', { direction: 'INCOMING', breezPaymentId: 'h:0' });
+    row('h:0', 'MAIN', { direction: 'INCOMING', showSwapLabel: true });
+    row('h:0', 'SAVINGS', { direction: 'OUTGOING', note: 'unrelated' });
+
+    for (const { dupId, bareId, accountId } of db
+      .prepare(TOKEN_ID_DUPLICATES_SQL)
+      .all()) {
+      db.prepare(MERGE_TOKEN_ID_DUPLICATE_SQL).run(
+        dupId,
+        accountId,
+        bareId,
+        accountId,
+      );
+      db.prepare(DELETE_TOKEN_ID_DUPLICATE_SQL).run(dupId, accountId);
+    }
+
+    const all = db
+      .prepare(
+        `SELECT sparkID, accountId, details FROM ${SPARK_TRANSACTIONS_TABLE_NAME} ORDER BY accountId, sparkID`,
+      )
+      .all()
+      .map(r => ({ ...r, details: JSON.parse(r.details) }));
+    expect(all).toEqual([
+      {
+        sparkID: 'h',
+        accountId: 'MAIN',
+        details: {
+          direction: 'INCOMING',
+          breezPaymentId: 'h:0',
+          showSwapLabel: true,
+        },
+      },
+      {
+        sparkID: 'h',
+        accountId: 'SAVINGS',
+        details: { direction: 'OUTGOING', breezPaymentId: 'h:1' },
+      },
+      {
+        sparkID: 'h:0',
+        accountId: 'SAVINGS',
+        details: { direction: 'OUTGOING', note: 'unrelated' },
+      },
     ]);
   });
 

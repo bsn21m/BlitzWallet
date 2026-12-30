@@ -107,6 +107,9 @@ export default function useContactPayment({
   const [isLoadingAutoCurrencyRate, setIsLoadingAutoCurrencyRate] =
     useState(false);
   const lnurlParsedRef = useRef(null);
+  // What has already loaded, so a reconnect doesn't fetch it again.
+  const fetchedContactUuidRef = useRef(null);
+  const fetchedLnurlAddressRef = useRef(null);
   const appliedLocalCurrencyRef = useRef(null);
   // Phone pays: the internal-rate load started from the address domain, so the
   // provider's own LNURL rate can be seeded once it settles.
@@ -117,6 +120,8 @@ export default function useContactPayment({
   // clear; only the latest token clears the loading state.
   const autoResolveTokenRef = useRef(0);
   const quoteId = useRef(null);
+  // The last request that wasn't confirmed as sent: { details, uuid }.
+  const unsentRequestRef = useRef(null);
   const poolInfoRefSnapshotRef = useRef(poolInfoRef);
   const userChangedPaymentMethodRef = useRef(Boolean(explicitPaymentMethod));
   const previousExplicitMethodRef = useRef(explicitPaymentMethod);
@@ -158,6 +163,7 @@ export default function useContactPayment({
     let isCurrent = true;
 
     if (!requiresContactDoc) {
+      fetchedContactUuidRef.current = null;
       setPrefetchedDoc(null);
       setContactReceiveOption(null);
       return () => {
@@ -165,8 +171,13 @@ export default function useContactPayment({
       };
     }
 
+    if (fetchedContactUuidRef.current === selectedContact.uuid) return;
+
+    fetchedContactUuidRef.current = null;
     setPrefetchedDoc(null);
     setContactReceiveOption(null);
+
+    if (!isConnectedToTheInternet) return;
 
     const MAX_ATTEMPTS = 5;
     const BASE_DELAY_MS = 375;
@@ -178,6 +189,7 @@ export default function useContactPayment({
         // missing doc is the only signal a read failed. Throw so the retry runs.
         if (!result.contactDoc) throw new Error('contact doc unavailable');
         if (isCurrent) {
+          fetchedContactUuidRef.current = selectedContact.uuid;
           setContactReceiveOption(result.receiveOption);
           setPrefetchedDoc(result.contactDoc);
         }
@@ -199,7 +211,12 @@ export default function useContactPayment({
     return () => {
       isCurrent = false;
     };
-  }, [getContactReceiveOption, requiresContactDoc, selectedContact?.uuid]);
+  }, [
+    getContactReceiveOption,
+    requiresContactDoc,
+    selectedContact?.uuid,
+    isConnectedToTheInternet,
+  ]);
 
   // For LNURL contacts the receive address must be resolved against its
   // .well-known/lnurlp endpoint to learn the min/max sendable bounds. Fetch it
@@ -209,6 +226,7 @@ export default function useContactPayment({
     let isCurrent = true;
 
     if (!selectedContact?.isLNURL || paymentType !== 'send') {
+      fetchedLnurlAddressRef.current = null;
       setLnurlPayData(null);
       setIsResolvingLnurlData(false);
       return () => {
@@ -216,7 +234,18 @@ export default function useContactPayment({
       };
     }
 
+    if (fetchedLnurlAddressRef.current === selectedContact.receiveAddress) {
+      return;
+    }
+
+    fetchedLnurlAddressRef.current = null;
     setLnurlPayData(null);
+
+    if (!isConnectedToTheInternet) {
+      setIsResolvingLnurlData(false);
+      return;
+    }
+
     setIsResolvingLnurlData(true);
 
     const MAX_ATTEMPTS = 3;
@@ -226,6 +255,7 @@ export default function useContactPayment({
       try {
         const parsed = await parseInput(selectedContact.receiveAddress);
         if (!isCurrent) return;
+        fetchedLnurlAddressRef.current = selectedContact.receiveAddress;
         setLnurlPayData(parsed);
         // Seed the ref so estimateLNURLFee reuses it instead of re-parsing.
         lnurlParsedRef.current = parsed;
@@ -250,7 +280,12 @@ export default function useContactPayment({
     return () => {
       isCurrent = false;
     };
-  }, [paymentType, selectedContact?.isLNURL, selectedContact?.receiveAddress]);
+  }, [
+    paymentType,
+    selectedContact?.isLNURL,
+    selectedContact?.receiveAddress,
+    isConnectedToTheInternet,
+  ]);
 
   const minLNURLSatAmount = lnurlPayData
     ? msatToPaidSats(lnurlPayData.data.minSendable)
@@ -670,7 +705,9 @@ export default function useContactPayment({
   ]);
 
   const canProceed =
-    paymentType === 'request' ? !!amountValue : paymentValidation.canProceed;
+    paymentType === 'request'
+      ? convertedSendAmount > 0
+      : paymentValidation.canProceed;
   const lnurlBoundsReady = !selectedContact?.isLNURL || Boolean(lnurlPayData);
   const canReview =
     canProceed &&
@@ -951,8 +988,25 @@ export default function useContactPayment({
       sendObject.description = descriptionValue;
       sendObject.isRequest = true;
       sendObject.paymentDenomination = paymentMethod;
+      // What was asked for, so the payer pays exactly this whatever bitcoin
+      // costs by then. Older apps ignore it and pay amountMsat.
+      if (primaryDisplay.denomination === 'fiat' && Number(amountValue) > 0) {
+        sendObject.requestedFiat = {
+          amount: String(Number(amountValue)),
+          currency: primaryDisplay.forceCurrency,
+        };
+      }
 
-      await publishMessage({
+      // The post may have landed with only its reply lost. Contacts keep one
+      // row per uuid, so trying the same request again must not change it.
+      const { uuid, ...rest } = sendObject;
+      const details = JSON.stringify(rest);
+      if (unsentRequestRef.current?.details === details) {
+        sendObject.uuid = unsentRequestRef.current.uuid;
+      }
+      unsentRequestRef.current = { details, uuid: sendObject.uuid };
+
+      const didSend = await publishMessage({
         toPubKey: selectedContact.uuid,
         fromPubKey: globalContactsInformation.myProfile.uuid,
         data: sendObject,
@@ -964,7 +1018,14 @@ export default function useContactPayment({
         currentTime: base.currentTime,
         masterInfoObject,
       });
+      if (!didSend) {
+        return {
+          didWork: false,
+          errorMessage: t('errormessages.requestError'),
+        };
+      }
 
+      unsentRequestRef.current = null;
       return { didWork: true };
     } catch (err) {
       console.log(err, 'publishing message error');
@@ -978,6 +1039,8 @@ export default function useContactPayment({
       setIsLoading(false);
     }
   }, [
+    amountValue,
+    primaryDisplay,
     buildBasePaymentObjects,
     contactsPrivateKey,
     convertedSendAmount,

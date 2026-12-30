@@ -156,7 +156,10 @@ export default function BitrefillShopModal() {
   const { poolInfoRef } = useFlashnet();
   const { fiatStats } = useNodeContext();
   const isSendingPayment = useRef(false);
+  // Paid, or a dollar deposit that may have left: never pay these again.
   const paidPaymentUris = useRef(new Set());
+  // Tried from bitcoin with an unknown outcome: retry from bitcoin only.
+  const bitcoinOnlyUris = useRef(new Set());
   const initialLoadDone = useRef(false);
   const pendingPaymentIntentRef = useRef(null);
   const lastEmbedPathRef = useRef(null);
@@ -386,6 +389,19 @@ export default function BitrefillShopModal() {
         });
 
         if (!paymentResponse.didWork) {
+          if (paymentResponse.outcome === 'unknown') {
+            if (method === 'USD') {
+              // Dollars go out as a separate deposit that nothing dedupes.
+              paidPaymentUris.current.add(intent.paymentUri);
+              if (isMounted.current) setPendingIntent(null);
+              navigateError(
+                t('screens.inAccount.confirmTxPage.statusUnknownMessage'),
+              );
+              return;
+            }
+            // The invoice itself can only settle once, so bitcoin may retry.
+            bitcoinOnlyUris.current.add(intent.paymentUri);
+          }
           navigateError(
             paymentResponse.error || t('screens.bitrefill.paymentFailed'),
           );
@@ -417,13 +433,17 @@ export default function BitrefillShopModal() {
   );
 
   const openPaymentMethodSelection = useCallback(() => {
-    // Only one funding source in Bitcoin-only mode, so skip the picker.
-    if (masterInfoObject?.bitcoinOnlyMode) {
+    // Only one funding source, so skip the picker.
+    if (
+      masterInfoObject?.bitcoinOnlyMode ||
+      bitcoinOnlyUris.current.has(pendingPaymentIntentRef.current?.paymentUri)
+    ) {
       payWithMethod('BTC');
       return;
     }
+    const intent = pendingPaymentIntentRef.current;
     const amount = formatSats(
-      pendingPaymentIntentRef.current?.amountSats || 0,
+      intent?.amountSats || 0,
       { masterInfoObject, fiatStats },
       { as: 'sats' },
     );
@@ -432,7 +452,12 @@ export default function BitrefillShopModal() {
       selectedPaymentMethod: null,
       sub: t('screens.bitrefill.orderAmount', { amount }),
       confirmText: `${t('constants.pay')} ${noWrapDigits(amount)}`,
-      onSelectMethod: method => payWithMethod(method),
+      onSelectMethod: method => {
+        // Runs once the sheet has closed: never pay an order that replaced the
+        // confirmed one meanwhile.
+        if (pendingPaymentIntentRef.current !== intent) return;
+        return payWithMethod(method);
+      },
     });
   }, [naivgate, payWithMethod, t, masterInfoObject, fiatStats]);
 
@@ -547,13 +572,7 @@ export default function BitrefillShopModal() {
   return (
     <GlobalThemeView
       edgeToEdge={!isWeb && !showEmailScreen}
-      styles={
-        isWeb
-          ? undefined
-          : showEmailScreen
-          ? styles.emailOverlayInner
-          : styles.webViewPage
-      }
+      styles={Platform.OS === 'ios' ? styles.sheetPage : undefined}
     >
       {/* TopFade is positioned from its parent's top, inside the page padding. */}
       <View style={styles.overlayContainr}>
@@ -737,11 +756,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  emailOverlayInner: {
-    paddingTop: 30,
-  },
-  // WebView step: run the page to the bottom edge too.
-  webViewPage: {
+  sheetPage: {
     paddingTop: 30,
   },
   helperText: {

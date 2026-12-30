@@ -234,6 +234,7 @@ describe('runSpendAndReplace', () => {
       tokenAmount: 5_000_000,
       receiverSparkAddress: 'spark1qqqqqqqqqqqqqqqqqqqqqqqqdep2',
       mnemonic: 'test mnemonic',
+      intentId: 'quote-1',
     });
     expect(fetchBackend).toHaveBeenCalledWith(
       'submitFlashnetStablecoinOrder',
@@ -319,6 +320,7 @@ describe('runSpendAndReplace', () => {
         isFlashnetStablecoin: true,
         quoteId: 'quote-1',
         sourceSparkAddress: 'spark-addr-1',
+        destinationAddress: 'spark-addr-1',
         destinationChain: 'spark',
         destinationAsset: 'BTC',
         description: 'screens.inAccount.sendAndReplace.fundingDescription',
@@ -379,6 +381,7 @@ describe('runSpendAndReplace', () => {
     sendSparkTokens.mockResolvedValue({
       didWork: false,
       error: 'insufficient balance',
+      outcome: 'failed',
     });
 
     const {
@@ -408,6 +411,7 @@ describe('runSpendAndReplace', () => {
     sendSparkTokens.mockResolvedValue({
       didWork: false,
       error: 'Network request failed',
+      outcome: 'failed',
     });
 
     const {

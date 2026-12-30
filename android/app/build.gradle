@@ -86,10 +86,10 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 android {
-    // Breez Spark: the RN package and the NWC AAR (both 0.28.4) ship
+    // Breez Spark: the RN package and the NWC AAR (both 0.32.0) ship
     // libbreez_sdk_spark_bindings.so. The AAR's copy must win: it is a superset
     // (adds server-only MySQL/Postgres storage, which the Kotlin bindings check
-    // at load) and all 213 shared uniffi checksums are identical. pickFirst can't
+    // at load) and all 216 shared uniffi checksums are identical. pickFirst can't
     // choose it (local module jniLibs merge first), so android/build.gradle
     // removes the RN module's copy; pickFirst stays only as a fallback.
     // verifyBreezSparkNativeLib below fails the build if the RN copy is packaged.
@@ -107,10 +107,10 @@ android {
         applicationId "com.blitzwallet"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 152
-        versionName "0.7.18"
+        versionCode 155
+        versionName "0.7.19"
         ndk {
-            abiFilters 'arm64-v8a', 'armeabi-v7a'// Exclude riscv64
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' // Exclude riscv64
         }
     }
 
@@ -133,7 +133,7 @@ android {
             reset()
             enable true
             universalApk true
-            include "armeabi-v7a", "arm64-v8a"
+            include "armeabi-v7a", "arm64-v8a", "x86_64"
         }
     }
     buildTypes {
@@ -190,10 +190,12 @@ dependencies {
     // Adding firebase implementations
     implementation platform('com.google.firebase:firebase-bom:34.3.0')
     implementation('com.google.firebase:firebase-messaging')
+    // ProxyNetworkDiagnostics reports failed proxy calls as non-fatals.
+    implementation('com.google.firebase:firebase-crashlytics')
 
     // Native NWC handler (src/main/java/com/blitzwallet/nwc)
     // Must match @breeztech/breez-sdk-spark-react-native (see packaging below).
-    implementation("breez_sdk_spark:bindings-android:0.28.4")
+    implementation("breez_sdk_spark:bindings-android:0.32.0")
     // 0.22.x: newer releases need Kotlin 2.3 metadata (this app compiles with 2.1).
     implementation("fr.acinq.secp256k1:secp256k1-kmp:0.22.0")
     implementation("fr.acinq.secp256k1:secp256k1-kmp-jni-android:0.22.0")
